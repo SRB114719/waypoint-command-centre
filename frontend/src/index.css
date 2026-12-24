@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-space: #080b18;
+  --bg-navy: #11172b;
+  --bg-panel: #191d38;
+  --accent-violet: #9166f5;
+  --accent-lavender: #b28aff;
+  --accent-cyan: #65ddf5;
+  --text-primary: #e6e9ff;
+  --text-muted: #8992b5;
+  --border-subtle: rgba(137, 146, 181, 0.16);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-space);
+    color: var(--text-primary);
+    font-family: "Inter", system-ui, sans-serif;
+    min-height: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: "Space Grotesk", system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+.font-mono-tabular {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.reticle-panel {
+  position: relative;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.reticle-panel::before,
+.reticle-panel::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border-color: var(--accent-cyan);
+  opacity: 0.7;
+}
+
+.reticle-panel::before {
+  top: -1px;
+  left: -1px;
+  border-top: 1px solid var(--accent-cyan);
+  border-left: 1px solid var(--accent-cyan);
+}
+
+.reticle-panel::after {
+  right: -1px;
+  bottom: -1px;
+  border-right: 1px solid var(--accent-cyan);
+  border-bottom: 1px solid var(--accent-cyan);
+}
+
+.reticle-panel:hover {
+  border-color: rgba(101, 221, 245, 0.35);
+  box-shadow: 0 0 0 1px rgba(101, 221, 245, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reticle-panel,
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

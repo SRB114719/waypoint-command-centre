@@ -1,0 +1,28 @@
+# Python / virtual environments
+.venv
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Node / frontend build
+node_modules
+node_modules/
+dist
+dist/
+*.tsbuildinfo
+
+# Environment & local databases
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
