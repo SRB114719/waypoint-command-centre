@@ -1,3 +1,4 @@
+import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
@@ -7,7 +8,12 @@ from app.core.config import settings
 from app.db.base import Base
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+effective_url = (
+    config.get_main_option("sqlalchemy.url")
+    or os.environ.get("DATABASE_URL")
+    or settings.database_url
+)
+config.set_main_option("sqlalchemy.url", effective_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
@@ -16,13 +22,13 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    url = config.get_main_option("sqlalchemy.url")
+    url = config.get_main_option("sqlalchemy.url") or effective_url
     context.configure(
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        render_as_batch=settings.database_url.startswith("sqlite"),
+        render_as_batch=url.startswith("sqlite"),
     )
 
     with context.begin_transaction():
@@ -40,7 +46,7 @@ def run_migrations_online() -> None:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
-            render_as_batch=settings.database_url.startswith("sqlite"),
+            render_as_batch=effective_url.startswith("sqlite"),
         )
 
         with context.begin_transaction():
