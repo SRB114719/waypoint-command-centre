@@ -35,6 +35,20 @@ interface EditDraft {
   projectId: string;
 }
 
+function getRailClass(priority: string, status: string): string {
+  if (status === "completed") return "border-l-cyan";
+  switch (priority) {
+    case "critical":
+      return "border-l-lavender";
+    case "high":
+      return "border-l-violet";
+    case "medium":
+      return "border-l-cyan/60";
+    default:
+      return "border-l-muted/40";
+  }
+}
+
 export function MissionsView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
@@ -91,7 +105,11 @@ export function MissionsView() {
   projects.forEach((p) => projectById.set(p.id, p));
 
   const projectCounts = new Map<number, { completed: number; total: number }>();
+  let totalCompleted = 0;
+  let totalPending = 0;
   for (const item of allMissions) {
+    if (item.status === "completed") totalCompleted += 1;
+    else totalPending += 1;
     if (item.project_id === null) continue;
     const entry = projectCounts.get(item.project_id) ?? { completed: 0, total: 0 };
     entry.total += 1;
@@ -216,21 +234,34 @@ export function MissionsView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <ReticlePanel variant="holographic" className="p-5 sm:p-6">
         <AsciiHeaderStrip
           code="SEC-02"
-          label="MISSION DISPATCH"
+          label="FLIGHT DECK OPERATIONS"
           status="LIVE LEDGER"
           className="mb-3"
         />
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-          <h2 className="font-display text-xl font-semibold text-primary">
-            Mission Control
-          </h2>
-          <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
-            POST /API/V1/MISSIONS
-          </span>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-hairline pb-3.5">
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-primary">
+              Mission Control
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Dispatch, edit, filter, and complete missions with DB-enforced XP idempotency.
+            </p>
+          </div>
+          <div className="font-mono-tabular flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.12em]">
+            <span className="rounded-[2px] border border-hairline bg-navy px-2 py-1 text-muted">
+              Total <span className="ml-1 text-primary">{allMissions.length}</span>
+            </span>
+            <span className="rounded-[2px] border border-hairline bg-navy px-2 py-1 text-muted">
+              Pending <span className="ml-1 text-lavender">{totalPending}</span>
+            </span>
+            <span className="rounded-[2px] border border-cyan/35 bg-cyan/10 px-2 py-1 text-cyan">
+              Done <span className="ml-1">{totalCompleted}</span>
+            </span>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -368,25 +399,31 @@ export function MissionsView() {
         </div>
       )}
 
-      <ReticlePanel className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3.5">
+      <ReticlePanel variant="inset" className="px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {(["all", "pending", "completed"] as const).map((option) => {
-              const active = statusFilter === option;
+            {(
+              [
+                { id: "all", label: "All", count: allMissions.length },
+                { id: "pending", label: "Pending", count: totalPending },
+                { id: "completed", label: "Completed", count: totalCompleted },
+              ] as const
+            ).map((option) => {
+              const active = statusFilter === option.id;
               return (
                 <button
-                  key={option}
+                  key={option.id}
                   type="button"
-                  onClick={() => setMissionsStatusFilter(option)}
+                  onClick={() => setMissionsStatusFilter(option.id)}
                   className={`cmd-btn ${active ? "cmd-btn-cyan" : "cmd-btn-ghost"}`}
                 >
-                  <span>{option}</span>
+                  <span>{option.label}</span>
+                  <span className={active ? "text-cyan/80" : "text-muted/75"}>
+                    {option.count}
+                  </span>
                 </button>
               );
             })}
-            <span className="ml-1 font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-muted">
-              {missions.length}/{allMissions.length}
-            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -421,301 +458,295 @@ export function MissionsView() {
             </button>
           </div>
         </div>
+      </ReticlePanel>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[780px] border-collapse text-left text-xs">
-            <thead>
-              <tr className="border-b border-hairline bg-navy/60 font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
-                <th className="px-4 py-2.5 font-medium">ID</th>
-                <th className="px-4 py-2.5 font-medium">Mission</th>
-                <th className="px-4 py-2.5 font-medium">Planet</th>
-                <th className="px-4 py-2.5 font-medium">Priority</th>
-                <th className="px-4 py-2.5 font-medium">Status</th>
-                <th className="px-4 py-2.5 text-right font-medium">Reward</th>
-                <th className="px-4 py-2.5 font-medium">Completed</th>
-                <th className="px-4 py-2.5 text-right font-medium">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[rgba(137,146,181,0.12)]">
-              {missions.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="px-4 py-8 text-center font-mono-tabular text-xs text-muted"
+      <ReticlePanel variant="telemetry" className="p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between border-b border-hairline pb-2.5 font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-muted">
+          <span>Operations Board</span>
+          <span className="text-cyan">
+            Showing {missions.length} / {allMissions.length}
+          </span>
+        </div>
+
+        {missions.length === 0 ? (
+          <p className="py-10 text-center font-mono-tabular text-xs text-muted">
+            {loading
+              ? "Loading mission ledger..."
+              : "No missions match the current filters."}
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {missions.map((mission) => {
+              const project =
+                mission.project_id !== null
+                  ? projectById.get(mission.project_id)
+                  : undefined;
+              const feedback = feedbackByMission[mission.id];
+              const isCompleted = mission.status === "completed";
+              const isBusy = completingId === mission.id;
+              const isDeleting = deletingId === mission.id;
+              const isEditing = editingId === mission.id && editDraft !== null;
+              const isConfirmingDelete = confirmDeleteId === mission.id;
+
+              if (isEditing && editDraft) {
+                return (
+                  <li
+                    key={mission.id}
+                    className="rounded-[3px] border border-cyan/45 border-l-2 border-l-cyan bg-navy/90 p-4"
                   >
-                    {loading
-                      ? "Loading mission ledger..."
-                      : "No missions match the current filters."}
-                  </td>
-                </tr>
-              ) : (
-                missions.map((mission) => {
-                  const project =
-                    mission.project_id !== null
-                      ? projectById.get(mission.project_id)
-                      : undefined;
-                  const feedback = feedbackByMission[mission.id];
-                  const isCompleted = mission.status === "completed";
-                  const isBusy = completingId === mission.id;
-                  const isDeleting = deletingId === mission.id;
-                  const isEditing = editingId === mission.id && editDraft !== null;
-                  const isConfirmingDelete = confirmDeleteId === mission.id;
-
-                  if (isEditing && editDraft) {
-                    return (
-                      <tr
-                        key={mission.id}
-                        className="border-l-2 border-l-cyan bg-navy/60"
-                      >
-                        <td className="px-4 py-3 font-mono-tabular text-cyan">
-                          {formatMissionCode(mission.id)}
-                        </td>
-                        <td colSpan={7} className="px-4 py-3">
-                          <div className="space-y-3">
-                            <div className="grid gap-2.5 sm:grid-cols-12">
-                              <input
-                                type="text"
-                                aria-label="Edit mission title"
-                                value={editDraft.title}
-                                onChange={(e) =>
-                                  setEditDraft({ ...editDraft, title: e.target.value })
-                                }
-                                maxLength={200}
-                                className="cmd-input sm:col-span-4"
-                              />
-                              <input
-                                type="text"
-                                aria-label="Edit mission category"
-                                list="mission-categories"
-                                value={editDraft.category}
-                                onChange={(e) =>
-                                  setEditDraft({ ...editDraft, category: e.target.value })
-                                }
-                                maxLength={64}
-                                className="cmd-input sm:col-span-2"
-                              />
-                              <select
-                                aria-label="Edit mission planet"
-                                value={editDraft.projectId}
-                                onChange={(e) =>
-                                  setEditDraft({ ...editDraft, projectId: e.target.value })
-                                }
-                                className="cmd-input sm:col-span-2"
-                              >
-                                <option value="">Unassigned</option>
-                                {projects.map((p) => (
-                                  <option key={p.id} value={String(p.id)}>
-                                    {p.name}
-                                  </option>
-                                ))}
-                              </select>
-                              <select
-                                aria-label="Edit mission priority"
-                                value={editDraft.priority}
-                                onChange={(e) =>
-                                  setEditDraft({
-                                    ...editDraft,
-                                    priority: e.target.value as MissionPriority,
-                                  })
-                                }
-                                className="cmd-input sm:col-span-2"
-                              >
-                                <option value="low">Low</option>
-                                <option value="medium">Medium</option>
-                                <option value="high">High</option>
-                                <option value="critical">Critical</option>
-                              </select>
-                              <input
-                                type="number"
-                                aria-label="Edit mission XP reward"
-                                min={1}
-                                max={5000}
-                                value={editDraft.xpReward}
-                                onChange={(e) =>
-                                  setEditDraft({ ...editDraft, xpReward: e.target.value })
-                                }
-                                className="cmd-input font-mono-tabular sm:col-span-2"
-                              />
-                            </div>
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                {editError && (
-                                  <span
-                                    role="alert"
-                                    className="font-mono-tabular text-[11px] text-lavender"
-                                  >
-                                    {editError}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={editSaving}
-                                  onClick={cancelEditing}
-                                  className="cmd-btn cmd-btn-ghost"
-                                >
-                                  <CloseIcon className="h-3.5 w-3.5" />
-                                  <span>Cancel</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={editSaving}
-                                  onClick={() => {
-                                    void handleSaveEdit(mission.id);
-                                  }}
-                                  className="cmd-btn cmd-btn-cyan"
-                                >
-                                  <CheckIcon className="h-3.5 w-3.5" />
-                                  <span>{editSaving ? "Saving..." : "Save"}</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  }
-
-                  return (
-                    <tr
-                      key={mission.id}
-                      className="transition-colors hover:bg-navy/40"
-                    >
-                      <td className="font-mono-tabular whitespace-nowrap px-4 py-3 text-muted">
-                        {formatMissionCode(mission.id)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div
-                          className={`text-sm font-medium ${
-                            isCompleted ? "text-muted line-through" : "text-primary"
-                          }`}
+                    <div className="mb-3 flex items-center justify-between font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-cyan">
+                      <span>Editing {formatMissionCode(mission.id)}</span>
+                      <span className="text-muted">PATCH /api/v1/missions/{mission.id}</span>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="grid gap-2.5 sm:grid-cols-12">
+                        <input
+                          type="text"
+                          aria-label="Edit mission title"
+                          value={editDraft.title}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, title: e.target.value })
+                          }
+                          maxLength={200}
+                          className="cmd-input sm:col-span-4"
+                        />
+                        <input
+                          type="text"
+                          aria-label="Edit mission category"
+                          list="mission-categories"
+                          value={editDraft.category}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, category: e.target.value })
+                          }
+                          maxLength={64}
+                          className="cmd-input sm:col-span-2"
+                        />
+                        <select
+                          aria-label="Edit mission planet"
+                          value={editDraft.projectId}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, projectId: e.target.value })
+                          }
+                          className="cmd-input sm:col-span-2"
                         >
-                          {mission.title}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 font-mono-tabular text-[10px]">
-                          <span className="uppercase text-muted">{mission.category}</span>
-                          {feedback ? (
+                          <option value="">Unassigned</option>
+                          {projects.map((p) => (
+                            <option key={p.id} value={String(p.id)}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Edit mission priority"
+                          value={editDraft.priority}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              priority: e.target.value as MissionPriority,
+                            })
+                          }
+                          className="cmd-input sm:col-span-2"
+                        >
+                          <option value="low">Low</option>
+                          <option value="medium">Medium</option>
+                          <option value="high">High</option>
+                          <option value="critical">Critical</option>
+                        </select>
+                        <input
+                          type="number"
+                          aria-label="Edit mission XP reward"
+                          min={1}
+                          max={5000}
+                          value={editDraft.xpReward}
+                          onChange={(e) =>
+                            setEditDraft({ ...editDraft, xpReward: e.target.value })
+                          }
+                          className="cmd-input font-mono-tabular sm:col-span-2"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          {editError && (
                             <span
-                              className={`rounded-[2px] border px-1.5 py-0.5 ${
-                                feedback.alreadyAwarded
-                                  ? "border-lavender/40 bg-lavender/10 text-lavender"
-                                  : "border-cyan/40 bg-cyan/10 text-cyan"
-                              }`}
+                              role="alert"
+                              className="font-mono-tabular text-[11px] text-lavender"
                             >
-                              {feedback.alreadyAwarded
-                                ? "already_awarded: true · +0 XP"
-                                : `already_awarded: false · +${feedback.xpDelta} XP`}
+                              {editError}
                             </span>
-                          ) : isCompleted ? (
-                            <span className="rounded-[2px] border border-hairline bg-navy px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] text-muted">
-                              XP Locked
-                            </span>
-                          ) : null}
+                          )}
                         </div>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono-tabular text-[11px] text-lavender">
-                        {project ? project.name : "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={editSaving}
+                            onClick={cancelEditing}
+                            className="cmd-btn cmd-btn-ghost"
+                          >
+                            <CloseIcon className="h-3.5 w-3.5" />
+                            <span>Cancel</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={editSaving}
+                            onClick={() => {
+                              void handleSaveEdit(mission.id);
+                            }}
+                            className="cmd-btn cmd-btn-cyan"
+                          >
+                            <CheckIcon className="h-3.5 w-3.5" />
+                            <span>{editSaving ? "Saving..." : "Save"}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              }
+
+              return (
+                <li
+                  key={mission.id}
+                  className={`rounded-[3px] border border-hairline border-l-2 bg-navy/65 p-4 transition-colors hover:border-cyan/30 ${getRailClass(mission.priority, mission.status)}`}
+                >
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono-tabular text-[10px] text-muted">
+                          {formatMissionCode(mission.id)}
+                        </span>
                         <span
-                          className={`font-mono-tabular rounded-[2px] border px-1.5 py-0.5 text-[10px] uppercase tracking-[0.08em] ${getPriorityBadgeClass(mission.priority)}`}
+                          className={`font-mono-tabular rounded-[2px] border px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] ${getPriorityBadgeClass(mission.priority)}`}
                         >
                           {mission.priority}
                         </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
                         <span
-                          className={`font-mono-tabular rounded-[2px] border px-1.5 py-0.5 text-[10px] uppercase tracking-[0.08em] ${getStatusBadgeClass(mission.status)}`}
+                          className={`font-mono-tabular rounded-[2px] border px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] ${getStatusBadgeClass(mission.status)}`}
                         >
                           {mission.status}
                         </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono-tabular text-cyan">
-                        +{mission.xp_reward} XP
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono-tabular text-[11px] text-muted">
-                        {formatShortTimestamp(mission.completed_at)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={isBusy || isDeleting}
-                            onClick={() => {
-                              void completeMission(mission.id);
-                            }}
-                            className={`cmd-btn ${
-                              isCompleted ? "cmd-btn-ghost" : "cmd-btn-cyan"
+                        <span className="font-mono-tabular text-[10px] uppercase text-muted">
+                          {mission.category}
+                        </span>
+                        {project && (
+                          <span className="font-mono-tabular rounded-[2px] border border-lavender/30 bg-lavender/10 px-1.5 py-0.5 text-[9px] uppercase text-lavender">
+                            {project.name}
+                          </span>
+                        )}
+                      </div>
+
+                      <div
+                        className={`text-sm font-medium ${
+                          isCompleted ? "text-muted line-through" : "text-primary"
+                        }`}
+                      >
+                        {mission.title}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5 font-mono-tabular text-[10px]">
+                        <span className="text-muted">
+                          {isCompleted
+                            ? `COMPLETED ${formatShortTimestamp(mission.completed_at)}`
+                            : `LOGGED ${formatShortTimestamp(mission.created_at)}`}
+                        </span>
+                        {feedback ? (
+                          <span
+                            className={`rounded-[2px] border px-1.5 py-0.5 ${
+                              feedback.alreadyAwarded
+                                ? "border-lavender/40 bg-lavender/10 text-lavender"
+                                : "border-cyan/40 bg-cyan/10 text-cyan"
                             }`}
                           >
-                            <CheckIcon className="h-3.5 w-3.5" />
-                            <span>
-                              {isBusy
-                                ? "..."
-                                : isCompleted
-                                  ? "Verify XP"
-                                  : "Complete"}
-                            </span>
-                          </button>
+                            {feedback.alreadyAwarded
+                              ? "already_awarded: true · +0 XP"
+                              : `already_awarded: false · +${feedback.xpDelta} XP`}
+                          </span>
+                        ) : isCompleted ? (
+                          <span className="rounded-[2px] border border-hairline bg-panel px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] text-muted">
+                            XP Locked
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
 
+                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                      <span className="mr-1 font-mono-tabular text-xs font-medium text-cyan">
+                        +{mission.xp_reward} XP
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isBusy || isDeleting}
+                        onClick={() => {
+                          void completeMission(mission.id);
+                        }}
+                        className={`cmd-btn ${
+                          isCompleted ? "cmd-btn-ghost" : "cmd-btn-cyan"
+                        }`}
+                      >
+                        <CheckIcon className="h-3.5 w-3.5" />
+                        <span>
+                          {isBusy
+                            ? "..."
+                            : isCompleted
+                              ? "Verify XP"
+                              : "Complete"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy || isDeleting}
+                        aria-label={`Edit ${formatMissionCode(mission.id)}`}
+                        title="Edit mission"
+                        onClick={() => startEditing(mission)}
+                        className="cmd-btn cmd-btn-ghost px-2"
+                      >
+                        <EditIcon className="h-3.5 w-3.5" />
+                      </button>
+
+                      {isConfirmingDelete ? (
+                        <>
                           <button
                             type="button"
-                            disabled={isBusy || isDeleting}
-                            aria-label={`Edit ${formatMissionCode(mission.id)}`}
-                            title="Edit mission"
-                            onClick={() => startEditing(mission)}
+                            disabled={isDeleting}
+                            onClick={() => {
+                              void handleConfirmDelete(mission.id);
+                            }}
+                            className="cmd-btn border-lavender/55 bg-lavender/15 text-lavender hover:bg-lavender/25"
+                          >
+                            {isDeleting ? "..." : "Confirm"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            aria-label="Cancel delete"
+                            onClick={() => setConfirmDeleteId(null)}
                             className="cmd-btn cmd-btn-ghost px-2"
                           >
-                            <EditIcon className="h-3.5 w-3.5" />
+                            <CloseIcon className="h-3.5 w-3.5" />
                           </button>
-
-                          {isConfirmingDelete ? (
-                            <>
-                              <button
-                                type="button"
-                                disabled={isDeleting}
-                                onClick={() => {
-                                  void handleConfirmDelete(mission.id);
-                                }}
-                                className="cmd-btn border-lavender/55 bg-lavender/15 text-lavender hover:bg-lavender/25"
-                              >
-                                {isDeleting ? "..." : "Confirm"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isDeleting}
-                                aria-label="Cancel delete"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="cmd-btn cmd-btn-ghost px-2"
-                              >
-                                <CloseIcon className="h-3.5 w-3.5" />
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isBusy || isDeleting}
-                              aria-label={`Delete ${formatMissionCode(mission.id)}`}
-                              title="Delete mission"
-                              onClick={() => {
-                                cancelEditing();
-                                setConfirmDeleteId(mission.id);
-                              }}
-                              className="cmd-btn cmd-btn-ghost px-2 hover:border-lavender/50 hover:text-lavender"
-                            >
-                              <TrashIcon className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy || isDeleting}
+                          aria-label={`Delete ${formatMissionCode(mission.id)}`}
+                          title="Delete mission"
+                          onClick={() => {
+                            cancelEditing();
+                            setConfirmDeleteId(mission.id);
+                          }}
+                          className="cmd-btn cmd-btn-ghost px-2 hover:border-lavender/50 hover:text-lavender"
+                        >
+                          <TrashIcon className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </ReticlePanel>
     </div>
   );
