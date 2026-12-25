@@ -1,3 +1,5 @@
+import { useNavigate } from "react-router-dom";
+import { AsciiHeaderStrip } from "../components/AsciiHeaderStrip";
 import { ReticlePanel } from "../components/ReticlePanel";
 
 interface PlaceholderViewProps {
@@ -6,7 +8,6 @@ interface PlaceholderViewProps {
   milestone: string;
   summary: string;
   plannedItems: string[];
-  onReturnToDeck: () => void;
 }
 
 export function PlaceholderView({
@@ -15,19 +16,21 @@ export function PlaceholderView({
   milestone,
   summary,
   plannedItems,
-  onReturnToDeck,
 }: PlaceholderViewProps) {
+  const navigate = useNavigate();
+
   return (
-    <ReticlePanel className="max-w-3xl p-6">
+    <ReticlePanel variant="telemetry" accent="lavender" className="max-w-3xl p-6">
+      <AsciiHeaderStrip
+        code={`SEC-${code}`}
+        label="MODULE STANDBY"
+        status={milestone}
+        accent="lavender"
+        className="mb-4"
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-        <div>
-          <div className="font-mono-tabular text-[10px] uppercase tracking-[0.18em] text-lavender">
-            Sector {code} // Module Standby
-          </div>
-          <h2 className="font-display mt-1 text-xl font-semibold text-primary">
-            {title}
-          </h2>
-        </div>
+        <h2 className="font-display text-xl font-semibold text-primary">{title}</h2>
         <span className="font-mono-tabular rounded-[2px] border border-hairline bg-navy px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-muted">
           {milestone}
         </span>
@@ -52,7 +55,7 @@ export function PlaceholderView({
       <div className="mt-6">
         <button
           type="button"
-          onClick={onReturnToDeck}
+          onClick={() => navigate("/")}
           className="cmd-btn cmd-btn-cyan"
         >
           Return to Command Deck

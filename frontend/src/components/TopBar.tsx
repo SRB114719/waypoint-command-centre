@@ -1,15 +1,10 @@
-import type { HealthResponse, ProfileSummary } from "../lib/api";
+import { useWorkspace } from "../contexts/WorkspaceContext";
 import { MenuIcon } from "./Icons";
 
-export type LinkState = "checking" | "online" | "offline";
-
 interface TopBarProps {
+  sectorCode: string;
   sectionLabel: string;
-  linkState: LinkState;
-  health: HealthResponse | null;
-  profile: ProfileSummary | null;
   onOpenMobileMenu: () => void;
-  onRefresh: () => void;
 }
 
 function formatTacticalDate(date: Date): string {
@@ -20,13 +15,12 @@ function formatTacticalDate(date: Date): string {
 }
 
 export function TopBar({
+  sectorCode,
   sectionLabel,
-  linkState,
-  health,
-  profile,
   onOpenMobileMenu,
-  onRefresh,
 }: TopBarProps) {
+  const { linkState, health, profile, refreshAll } = useWorkspace();
+
   const healthBadgeClass =
     linkState === "online"
       ? "border-cyan/40 bg-cyan/10 text-cyan"
@@ -46,7 +40,7 @@ export function TopBar({
     : `API status: ${linkState}`;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-hairline bg-navy">
+    <header className="sticky top-0 z-30 border-b border-hairline bg-navy/95 backdrop-blur-sm">
       <div className="flex h-12 items-center justify-between gap-3 px-4 lg:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -61,7 +55,7 @@ export function TopBar({
             <h1 className="font-display shrink-0 text-sm font-semibold tracking-[0.12em] text-primary sm:text-base">
               WAYPOINT
               <span className="font-mono-tabular ml-2 text-xs font-normal tracking-[0.14em] text-muted">
-                // SEC-01
+                // SEC-{sectorCode}
               </span>
             </h1>
             <span className="hidden truncate border-l border-hairline pl-2.5 font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-muted sm:inline">
@@ -73,7 +67,7 @@ export function TopBar({
         <div className="font-mono-tabular flex shrink-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={onRefresh}
+            onClick={refreshAll}
             title={`${healthTooltip} — click to refresh telemetry`}
             className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-1 text-[10px] uppercase tracking-[0.12em] transition-colors ${healthBadgeClass}`}
           >

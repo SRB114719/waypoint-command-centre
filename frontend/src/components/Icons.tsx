@@ -147,3 +147,23 @@ export function TrashIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function CommsIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M8 13V8" />
+      <circle cx="8" cy="7" r="1.2" />
+      <path d="M5.1 9.6a4 4 0 0 1 0-5.2M10.9 4.4a4 4 0 0 1 0 5.2" />
+      <path d="M3 11.4a6.6 6.6 0 0 1 0-8.8M13 2.6a6.6 6.6 0 0 1 0 8.8" />
+    </svg>
+  );
+}
+
+export function DiagnosticsIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M2 8.5h2.5l1.6-4 2.4 7 1.7-4.5 1.1 1.5H14" />
+      <rect x="1.5" y="2.2" width="13" height="11.6" rx="1.2" opacity="0.45" />
+    </svg>
+  );
+}

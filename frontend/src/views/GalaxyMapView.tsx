@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AsciiHeaderStrip } from "../components/AsciiHeaderStrip";
 import { CheckIcon, PlusIcon } from "../components/Icons";
 import { ReticlePanel } from "../components/ReticlePanel";
+import { useSound } from "../contexts/SoundContext";
+import { useWorkspace } from "../contexts/WorkspaceContext";
 import type {
   Mission,
   MissionCreatePayload,
@@ -15,19 +19,6 @@ import {
   getPriorityBadgeClass,
   getStatusBadgeClass,
 } from "../lib/format";
-
-interface GalaxyMapViewProps {
-  projects: Project[];
-  missions: Mission[];
-  selectedProjectId: number | null;
-  completingId: number | null;
-  loading: boolean;
-  onSelectProject: (projectId: number | null) => void;
-  onCreateMission: (payload: MissionCreatePayload) => Promise<void>;
-  onCompleteMission: (missionId: number) => Promise<void>;
-  onUpdateProject: (projectId: number, payload: ProjectUpdatePayload) => Promise<void>;
-  onOpenProjectMissions: (projectId: number) => void;
-}
 
 const STATUS_OPTIONS: ProjectStatus[] = ["active", "paused", "completed", "archived"];
 
@@ -66,7 +57,7 @@ function PlanetInspector({
   onCreateMission: (payload: MissionCreatePayload) => Promise<void>;
   onCompleteMission: (missionId: number) => Promise<void>;
   onUpdateProject: (projectId: number, payload: ProjectUpdatePayload) => Promise<void>;
-  onOpenProjectMissions: (projectId: number) => void;
+  onOpenProjectMissions: (project: Project) => void;
   onClose: () => void;
 }) {
   const linked = missions.filter((m) => m.project_id === project.id);
@@ -134,7 +125,7 @@ function PlanetInspector({
   };
 
   return (
-    <ReticlePanel className="p-5">
+    <ReticlePanel variant="telemetry" accent="lavender" className="p-5">
       <div className="flex items-start justify-between gap-3 border-b border-hairline pb-3">
         <div>
           <div className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-cyan">
@@ -248,7 +239,7 @@ function PlanetInspector({
           </div>
           <button
             type="button"
-            onClick={() => onOpenProjectMissions(project.id)}
+            onClick={() => onOpenProjectMissions(project)}
             className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-cyan hover:text-primary"
           >
             Open in Missions →
@@ -314,7 +305,11 @@ function PlanetInspector({
         )}
       </div>
 
-      <form onSubmit={handleAdd} className="mt-5 space-y-3 border-t border-hairline pt-4" noValidate>
+      <form
+        onSubmit={handleAdd}
+        className="mt-5 space-y-3 border-t border-hairline pt-4"
+        noValidate
+      >
         <div className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-muted">
           Quick Mission // Pre-assigned to {project.name}
         </div>
@@ -363,31 +358,61 @@ function PlanetInspector({
   );
 }
 
-export function GalaxyMapView({
-  projects,
-  missions,
-  selectedProjectId,
-  completingId,
-  loading,
-  onSelectProject,
-  onCreateMission,
-  onCompleteMission,
-  onUpdateProject,
-  onOpenProjectMissions,
-}: GalaxyMapViewProps) {
-  const selectedIndex = projects.findIndex((p) => p.id === selectedProjectId);
+export function GalaxyMapView() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { play } = useSound();
+  const {
+    projects,
+    allMissions: missions,
+    completingId,
+    loading,
+    createMission,
+    completeMission,
+    updateProject,
+    setMissionsProjectFilter,
+    setMissionsStatusFilter,
+  } = useWorkspace();
+
+  const planetParam = searchParams.get("planet");
+  const selectedIndex = planetParam
+    ? projects.findIndex(
+        (p) => p.slug === planetParam || String(p.id) === planetParam,
+      )
+    : -1;
   const selected = selectedIndex >= 0 ? projects[selectedIndex] : null;
+
+  const handleSelectPlanet = (project: Project | null) => {
+    play("click");
+    const nextParams = new URLSearchParams(searchParams);
+    if (project) {
+      nextParams.set("planet", project.slug);
+    } else {
+      nextParams.delete("planet");
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleOpenProjectMissions = (project: Project) => {
+    play("nav");
+    setMissionsProjectFilter(project.id);
+    setMissionsStatusFilter("all");
+    navigate(`/missions?project=${encodeURIComponent(project.slug)}`);
+  };
 
   return (
     <div className="space-y-5">
-      <ReticlePanel className="p-5 sm:p-6">
-        <div className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-cyan">
-          Sector 03 // Orbital Schematic
-        </div>
-        <h2 className="font-display mt-1 text-2xl font-semibold text-primary">Galaxy Map</h2>
+      <ReticlePanel variant="holographic" className="p-5 sm:p-6">
+        <AsciiHeaderStrip
+          code="SEC-03"
+          label="ORBITAL SCHEMATIC"
+          status="2D MODE"
+          className="mb-3"
+        />
+        <h2 className="font-display text-2xl font-semibold text-primary">Galaxy Map</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
           Select a planet node to open its inspector. Counts and progress are read live from
-          the backend.
+          the backend. This 2D SVG schematic remains the permanent fallback view.
         </p>
       </ReticlePanel>
 
@@ -424,7 +449,7 @@ export function GalaxyMapView({
               {projects.map((project, index) => {
                 const slot = ORBIT_SLOTS[index % ORBIT_SLOTS.length];
                 const counts = countsFor(missions, project.id);
-                const isSelected = project.id === selectedProjectId;
+                const isSelected = selected?.id === project.id;
                 const circumference = 2 * Math.PI * (slot.r + 6);
                 const dash = (project.progress_pct / 100) * circumference;
                 return (
@@ -434,11 +459,11 @@ export function GalaxyMapView({
                     tabIndex={0}
                     aria-label={`${project.name}, ${counts.completed} of ${counts.total} missions, ${project.progress_pct}% progress`}
                     aria-pressed={isSelected}
-                    onClick={() => onSelectProject(project.id)}
+                    onClick={() => handleSelectPlanet(project)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        onSelectProject(project.id);
+                        handleSelectPlanet(project);
                       }
                     }}
                     style={{ cursor: "pointer", outline: "none" }}
@@ -523,11 +548,11 @@ export function GalaxyMapView({
               index={selectedIndex}
               missions={missions}
               completingId={completingId}
-              onCreateMission={onCreateMission}
-              onCompleteMission={onCompleteMission}
-              onUpdateProject={onUpdateProject}
-              onOpenProjectMissions={onOpenProjectMissions}
-              onClose={() => onSelectProject(null)}
+              onCreateMission={createMission}
+              onCompleteMission={completeMission}
+              onUpdateProject={updateProject}
+              onOpenProjectMissions={handleOpenProjectMissions}
+              onClose={() => handleSelectPlanet(null)}
             />
           </div>
         )}

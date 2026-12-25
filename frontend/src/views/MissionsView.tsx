@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
+import { AsciiHeaderStrip } from "../components/AsciiHeaderStrip";
 import {
   CheckIcon,
   CloseIcon,
@@ -8,13 +10,8 @@ import {
   TrashIcon,
 } from "../components/Icons";
 import { ReticlePanel } from "../components/ReticlePanel";
-import type {
-  Mission,
-  MissionCreatePayload,
-  MissionPriority,
-  MissionUpdatePayload,
-  Project,
-} from "../lib/api";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import type { Mission, MissionPriority, Project } from "../lib/api";
 import {
   formatMissionCode,
   formatShortTimestamp,
@@ -30,26 +27,6 @@ const CATEGORY_SUGGESTIONS = [
   "documentation",
 ];
 
-interface MissionsViewProps {
-  projects: Project[];
-  missions: Mission[];
-  allMissions: Mission[];
-  loading: boolean;
-  globalError: string | null;
-  statusFilter: string;
-  projectFilter: number | null;
-  completingId: number | null;
-  deletingId: number | null;
-  feedbackByMission: Record<number, { alreadyAwarded: boolean; xpDelta: number }>;
-  onStatusFilterChange: (status: string) => void;
-  onProjectFilterChange: (projectId: number | null) => void;
-  onRefresh: () => void;
-  onCreateMission: (payload: MissionCreatePayload) => Promise<void>;
-  onUpdateMission: (missionId: number, payload: MissionUpdatePayload) => Promise<void>;
-  onDeleteMission: (missionId: number) => Promise<void>;
-  onCompleteMission: (missionId: number) => Promise<void>;
-}
-
 interface EditDraft {
   title: string;
   category: string;
@@ -58,32 +35,36 @@ interface EditDraft {
   projectId: string;
 }
 
-export function MissionsView({
-  projects,
-  missions,
-  allMissions,
-  loading,
-  globalError,
-  statusFilter,
-  projectFilter,
-  completingId,
-  deletingId,
-  feedbackByMission,
-  onStatusFilterChange,
-  onProjectFilterChange,
-  onRefresh,
-  onCreateMission,
-  onUpdateMission,
-  onDeleteMission,
-  onCompleteMission,
-}: MissionsViewProps) {
+export function MissionsView() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    projects,
+    filteredMissions: missions,
+    allMissions,
+    loading: workspaceLoading,
+    filteredLoading,
+    globalError,
+    missionsStatusFilter: statusFilter,
+    missionsProjectFilter: projectFilter,
+    completingId,
+    deletingId,
+    feedbackByMission,
+    setMissionsStatusFilter,
+    setMissionsProjectFilter,
+    refreshAll,
+    createMission,
+    updateMission,
+    deleteMission,
+    completeMission,
+  } = useWorkspace();
+
+  const loading = filteredLoading || workspaceLoading;
+
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("engineering");
   const [priority, setPriority] = useState<MissionPriority>("medium");
   const [xpReward, setXpReward] = useState("50");
-  const [projectId, setProjectId] = useState<string>(
-    projectFilter !== null ? String(projectFilter) : "",
-  );
+  const [projectId, setProjectId] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formNotice, setFormNotice] = useState<string | null>(null);
@@ -93,6 +74,18 @@ export function MissionsView({
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+
+  const projectParam = searchParams.get("project");
+  useEffect(() => {
+    if (!projectParam || projects.length === 0) return;
+    const match = projects.find(
+      (p) => p.slug === projectParam || String(p.id) === projectParam,
+    );
+    if (match) {
+      setMissionsProjectFilter(match.id);
+      setProjectId(String(match.id));
+    }
+  }, [projectParam, projects, setMissionsProjectFilter]);
 
   const projectById = new Map<number, Project>();
   projects.forEach((p) => projectById.set(p.id, p));
@@ -105,6 +98,18 @@ export function MissionsView({
     if (item.status === "completed") entry.completed += 1;
     projectCounts.set(item.project_id, entry);
   }
+
+  const handleProjectFilterSelect = (nextId: number | null) => {
+    setMissionsProjectFilter(nextId);
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextId === null) {
+      nextParams.delete("project");
+    } else {
+      const target = projectById.get(nextId);
+      nextParams.set("project", target ? target.slug : String(nextId));
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -130,7 +135,7 @@ export function MissionsView({
     setFormError(null);
     setFormNotice(null);
     try {
-      await onCreateMission({
+      await createMission({
         title: trimmedTitle,
         category: trimmedCategory,
         priority,
@@ -187,7 +192,7 @@ export function MissionsView({
     setEditSaving(true);
     setEditError(null);
     try {
-      await onUpdateMission(missionId, {
+      await updateMission(missionId, {
         title: trimmedTitle,
         category: trimmedCategory,
         priority: editDraft.priority,
@@ -203,7 +208,7 @@ export function MissionsView({
   };
 
   const handleConfirmDelete = async (missionId: number) => {
-    await onDeleteMission(missionId);
+    await deleteMission(missionId);
     setConfirmDeleteId(null);
     if (editingId === missionId) {
       cancelEditing();
@@ -212,16 +217,17 @@ export function MissionsView({
 
   return (
     <div className="space-y-6">
-      <ReticlePanel className="p-5 sm:p-6">
+      <ReticlePanel variant="holographic" className="p-5 sm:p-6">
+        <AsciiHeaderStrip
+          code="SEC-02"
+          label="MISSION DISPATCH"
+          status="LIVE LEDGER"
+          className="mb-3"
+        />
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
-          <div>
-            <div className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-cyan">
-              Sector 02 // Mission Dispatch
-            </div>
-            <h2 className="font-display mt-0.5 text-xl font-semibold text-primary">
-              Create Mission
-            </h2>
-          </div>
+          <h2 className="font-display text-xl font-semibold text-primary">
+            Mission Control
+          </h2>
           <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
             POST /API/V1/MISSIONS
           </span>
@@ -371,7 +377,7 @@ export function MissionsView({
                 <button
                   key={option}
                   type="button"
-                  onClick={() => onStatusFilterChange(option)}
+                  onClick={() => setMissionsStatusFilter(option)}
                   className={`cmd-btn ${active ? "cmd-btn-cyan" : "cmd-btn-ghost"}`}
                 >
                   <span>{option}</span>
@@ -388,7 +394,7 @@ export function MissionsView({
               aria-label="Filter by project"
               value={projectFilter !== null ? String(projectFilter) : ""}
               onChange={(e) =>
-                onProjectFilterChange(
+                handleProjectFilterSelect(
                   e.target.value ? Number.parseInt(e.target.value, 10) : null,
                 )
               }
@@ -406,7 +412,7 @@ export function MissionsView({
             </select>
             <button
               type="button"
-              onClick={onRefresh}
+              onClick={refreshAll}
               disabled={loading}
               className="cmd-btn cmd-btn-ghost"
             >
@@ -637,7 +643,7 @@ export function MissionsView({
                             type="button"
                             disabled={isBusy || isDeleting}
                             onClick={() => {
-                              void onCompleteMission(mission.id);
+                              void completeMission(mission.id);
                             }}
                             className={`cmd-btn ${
                               isCompleted ? "cmd-btn-ghost" : "cmd-btn-cyan"

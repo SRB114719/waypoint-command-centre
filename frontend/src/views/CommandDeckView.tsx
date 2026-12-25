@@ -1,13 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { AsciiHeaderStrip } from "../components/AsciiHeaderStrip";
 import { CheckIcon, PlusIcon, RefreshIcon } from "../components/Icons";
+import { PixelEmblem } from "../components/PixelEmblem";
 import { ReticlePanel } from "../components/ReticlePanel";
-import type {
-  Mission,
-  MissionCreatePayload,
-  MissionPriority,
-  ProfileSummary,
-  Project,
-} from "../lib/api";
+import { useWorkspace } from "../contexts/WorkspaceContext";
+import type { MissionPriority, Project } from "../lib/api";
 import {
   formatMissionCode,
   formatPlanetCode,
@@ -16,46 +14,22 @@ import {
   isSameLocalDay,
 } from "../lib/format";
 
-export interface CompletionFeedback {
-  missionId: number;
-  title: string;
-  alreadyAwarded: boolean;
-  xpDelta: number;
-  totalXp: number;
-  level: number;
-}
+export function CommandDeckView() {
+  const navigate = useNavigate();
+  const {
+    profile,
+    projects,
+    allMissions: missions,
+    loading,
+    globalError,
+    completingId,
+    feedbackByMission,
+    lastCompletion,
+    refreshAll,
+    createMission,
+    completeMission,
+  } = useWorkspace();
 
-interface CommandDeckViewProps {
-  profile: ProfileSummary | null;
-  projects: Project[];
-  missions: Mission[];
-  loading: boolean;
-  globalError: string | null;
-  completingId: number | null;
-  feedbackByMission: Record<number, { alreadyAwarded: boolean; xpDelta: number }>;
-  lastCompletion: CompletionFeedback | null;
-  onRefresh: () => void;
-  onCreateMission: (payload: MissionCreatePayload) => Promise<void>;
-  onCompleteMission: (missionId: number) => Promise<void>;
-  onOpenProjectMissions: (projectId: number) => void;
-  onOpenAllMissions: () => void;
-}
-
-export function CommandDeckView({
-  profile,
-  projects,
-  missions,
-  loading,
-  globalError,
-  completingId,
-  feedbackByMission,
-  lastCompletion,
-  onRefresh,
-  onCreateMission,
-  onCompleteMission,
-  onOpenProjectMissions,
-  onOpenAllMissions,
-}: CommandDeckViewProps) {
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState<string>("");
   const [priority, setPriority] = useState<MissionPriority>("medium");
@@ -117,7 +91,7 @@ export function CommandDeckView({
     setSubmitting(true);
     setFormError(null);
     try {
-      await onCreateMission({
+      await createMission({
         title: trimmed,
         project_id: projectId ? Number.parseInt(projectId, 10) : null,
         category: "engineering",
@@ -135,12 +109,15 @@ export function CommandDeckView({
 
   return (
     <div className="space-y-6">
-      <ReticlePanel className="p-5 sm:p-6">
+      <ReticlePanel variant="holographic" className="p-5 sm:p-6">
+        <AsciiHeaderStrip
+          code="SEC-01"
+          label="MISSION BRIEFING"
+          status={profile ? "SYNCED" : "STANDBY"}
+          className="mb-3"
+        />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-cyan">
-              Sector 01 // Mission Briefing
-            </div>
             <h2 className="font-display text-2xl font-semibold text-primary">
               Command Deck
             </h2>
@@ -152,7 +129,7 @@ export function CommandDeckView({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onRefresh}
+              onClick={refreshAll}
               disabled={loading}
               className="cmd-btn cmd-btn-ghost"
             >
@@ -161,7 +138,7 @@ export function CommandDeckView({
             </button>
             <button
               type="button"
-              onClick={onOpenAllMissions}
+              onClick={() => navigate("/missions")}
               className="cmd-btn cmd-btn-cyan"
             >
               <span>All Missions</span>
@@ -218,19 +195,24 @@ export function CommandDeckView({
         </div>
       )}
 
-      <ReticlePanel className="p-5">
+      <ReticlePanel variant="telemetry" accent="violet" className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-muted">
-              Progression Core
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[3px] border border-hairline bg-navy">
+              <PixelEmblem variant="rank" level={level} size={24} />
             </div>
-            <div className="mt-1 flex items-baseline gap-3">
-              <span className="font-display text-lg font-semibold text-primary">
-                Level {profile ? String(level).padStart(2, "0") : "--"}
-              </span>
-              <span className="font-mono-tabular text-sm text-cyan">
-                {profile ? `${totalXp} XP` : "— XP"}
-              </span>
+            <div>
+              <div className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-muted">
+                Progression Core
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-3">
+                <span className="font-display text-lg font-semibold text-primary">
+                  Level {profile ? String(level).padStart(2, "0") : "--"}
+                </span>
+                <span className="font-mono-tabular text-sm text-cyan">
+                  {profile ? `${totalXp} XP` : "— XP"}
+                </span>
+              </div>
             </div>
           </div>
           <div className="font-mono-tabular flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.14em]">
@@ -244,7 +226,9 @@ export function CommandDeckView({
               {profile ? "Server Authoritative // /profile" : "Awaiting Profile"}
             </span>
             <span className="text-muted">
-              {profile ? `${xpIntoLevel} / 100 XP TO LVL ${String(level + 1).padStart(2, "0")}` : "— / 100 XP"}
+              {profile
+                ? `${xpIntoLevel} / 100 XP TO LVL ${String(level + 1).padStart(2, "0")}`
+                : "— / 100 XP"}
             </span>
           </div>
         </div>
@@ -359,7 +343,9 @@ export function CommandDeckView({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onOpenProjectMissions(project.id)}
+                      onClick={() =>
+                        navigate(`/galaxy?planet=${encodeURIComponent(project.slug)}`)
+                      }
                       className="font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-cyan hover:text-primary"
                     >
                       Inspect →
@@ -568,7 +554,7 @@ export function CommandDeckView({
                         type="button"
                         disabled={isBusy}
                         onClick={() => {
-                          void onCompleteMission(mission.id);
+                          void completeMission(mission.id);
                         }}
                         className={`cmd-btn ${
                           isCompleted ? "cmd-btn-ghost" : "cmd-btn-cyan"
