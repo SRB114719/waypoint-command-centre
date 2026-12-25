@@ -1,3 +1,13 @@
+import { lazy, Suspense, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { usePreferences } from "../contexts/PreferencesContext";
+import { canUse3D, isWebGLAvailable } from "../lib/webgl";
+import { WebGLErrorBoundary } from "./WebGLErrorBoundary";
+
+const LazyOrbitalStationScene = lazy(
+  () => import("./three/OrbitalStationScene"),
+);
+
 const STAR_POINTS: ReadonlyArray<{ x: number; y: number; r: number; o: number }> = [
   { x: 6, y: 12, r: 0.9, o: 0.45 },
   { x: 14, y: 68, r: 0.7, o: 0.3 },
@@ -20,6 +30,17 @@ const STAR_POINTS: ReadonlyArray<{ x: number; y: number; r: number; o: number }>
 ];
 
 export function AmbientBackdrop() {
+  const location = useLocation();
+  const { preferences, effectiveReducedMotion } = usePreferences();
+  const [contextLost, setContextLost] = useState(false);
+
+  const webglSupported = useMemo(() => isWebGLAvailable(), []);
+  // Keep only one active WebGL context: Galaxy Map renders its own 3D scene on /galaxy.
+  const show3DBackdrop =
+    location.pathname !== "/galaxy" &&
+    !contextLost &&
+    canUse3D(preferences.renderMode, effectiveReducedMotion, webglSupported);
+
   return (
     <div
       aria-hidden="true"
@@ -47,6 +68,19 @@ export function AmbientBackdrop() {
           />
         ))}
       </svg>
+
+      {show3DBackdrop && (
+        <div className="absolute inset-0 opacity-65">
+          <WebGLErrorBoundary
+            fallback={null}
+            onError={() => setContextLost(true)}
+          >
+            <Suspense fallback={null}>
+              <LazyOrbitalStationScene onContextLost={() => setContextLost(true)} />
+            </Suspense>
+          </WebGLErrorBoundary>
+        </div>
+      )}
     </div>
   );
 }

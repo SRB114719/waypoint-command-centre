@@ -1,10 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AsciiHeaderStrip } from "../components/AsciiHeaderStrip";
 import { CheckIcon, PlusIcon } from "../components/Icons";
 import { ReticlePanel } from "../components/ReticlePanel";
+import { WebGLErrorBoundary } from "../components/WebGLErrorBoundary";
+import { usePreferences } from "../contexts/PreferencesContext";
 import { useSound } from "../contexts/SoundContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
+import { canUse3D, isWebGLAvailable } from "../lib/webgl";
 import type {
   Mission,
   MissionCreatePayload,
@@ -19,6 +22,10 @@ import {
   getPriorityBadgeClass,
   getStatusBadgeClass,
 } from "../lib/format";
+
+const LazyGalaxyMap3DScene = lazy(
+  () => import("../components/three/GalaxyMap3DScene"),
+);
 
 const STATUS_OPTIONS: ProjectStatus[] = ["active", "paused", "completed", "archived"];
 
@@ -421,6 +428,8 @@ export function GalaxyMapView() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { play } = useSound();
+  const { preferences, effectiveReducedMotion, updatePreferences } =
+    usePreferences();
   const {
     projects,
     allMissions: missions,
@@ -433,6 +442,22 @@ export function GalaxyMapView() {
     setMissionsProjectFilter,
     setMissionsStatusFilter,
   } = useWorkspace();
+
+  const [webglFailed, setWebglFailed] = useState(false);
+  const webglSupported = useMemo(() => isWebGLAvailable(), []);
+  const use3D =
+    !webglFailed &&
+    canUse3D(preferences.renderMode, effectiveReducedMotion, webglSupported);
+
+  const fallbackReason = webglFailed
+    ? "WebGL Context Lost"
+    : !webglSupported
+      ? "No WebGL"
+      : effectiveReducedMotion
+        ? "Reduced Motion"
+        : preferences.renderMode === "2d"
+          ? "Manual 2D"
+          : null;
 
   const planetParam = searchParams.get("planet");
   const selectedIndex = planetParam
@@ -462,13 +487,240 @@ export function GalaxyMapView() {
     navigate(`/missions?project=${encodeURIComponent(project.slug)}`);
   };
 
+  const renderSvgSchematic = () => (
+    <>
+      <svg
+        viewBox="0 0 640 380"
+        role="group"
+        aria-label="Orbital map of project planets"
+        className="h-auto w-full rounded-[3px] border border-hairline bg-space/70"
+      >
+        {SCHEMATIC_STARS.map((star, idx) => (
+          <circle
+            key={idx}
+            cx={star.x}
+            cy={star.y}
+            r={star.r}
+            fill={idx % 2 === 0 ? "#65DDF5" : "#E6E9FF"}
+            opacity={star.o}
+          />
+        ))}
+
+        <g fill="none" stroke="rgba(137,146,181,0.14)" strokeWidth="1">
+          <line x1="20" y1="190" x2="620" y2="190" strokeDasharray="2 6" />
+          <line x1="320" y1="20" x2="320" y2="360" strokeDasharray="2 6" />
+          <ellipse cx="320" cy="190" rx="268" ry="140" />
+          <ellipse cx="320" cy="190" rx="185" ry="96" strokeDasharray="4 6" />
+          <ellipse cx="320" cy="190" rx="92" ry="48" />
+        </g>
+
+        <g
+          fontFamily="JetBrains Mono, monospace"
+          fontSize="8"
+          fill="rgba(137,146,181,0.55)"
+        >
+          <text x="320" y="15" textAnchor="middle">
+            000°
+          </text>
+          <text x="628" y="193" textAnchor="end">
+            090°
+          </text>
+          <text x="320" y="372" textAnchor="middle">
+            180°
+          </text>
+          <text x="12" y="193" textAnchor="start">
+            270°
+          </text>
+        </g>
+
+        <g>
+          <circle
+            cx="320"
+            cy="190"
+            r="16"
+            fill="none"
+            stroke="rgba(101,221,245,0.3)"
+            strokeDasharray="3 3"
+          />
+          <circle cx="320" cy="190" r="7" fill="#65DDF5" opacity="0.9" />
+          <text
+            x="320"
+            y="218"
+            textAnchor="middle"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize="8"
+            fill="#8992B5"
+            letterSpacing="1.2"
+          >
+            WAYPOINT
+          </text>
+        </g>
+
+        {projects.map((project, index) => {
+          const slot = ORBIT_SLOTS[index % ORBIT_SLOTS.length];
+          const linked = missions.filter((m) => m.project_id === project.id);
+          const counts = {
+            total: linked.length,
+            completed: linked.filter((m) => m.status === "completed").length,
+          };
+          const isSelected = selected?.id === project.id;
+          const circumference = 2 * Math.PI * (slot.r + 7);
+          const dash = (project.progress_pct / 100) * circumference;
+          const satList = linked.slice(0, 6);
+          const retR = slot.r + 14;
+
+          return (
+            <g
+              key={project.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`${project.name}, ${counts.completed} of ${counts.total} missions, ${project.progress_pct}% progress`}
+              aria-pressed={isSelected}
+              onClick={() => handleSelectPlanet(project)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  handleSelectPlanet(project);
+                }
+              }}
+              style={{ cursor: "pointer", outline: "none" }}
+            >
+              <line
+                x1="320"
+                y1="190"
+                x2={slot.cx}
+                y2={slot.cy}
+                stroke={
+                  isSelected ? "rgba(178,138,255,0.45)" : "rgba(137,146,181,0.14)"
+                }
+                strokeDasharray="3 4"
+              />
+
+              {isSelected && (
+                <g stroke="#65DDF5" strokeWidth="1.4" fill="none">
+                  <path
+                    d={`M${slot.cx - retR} ${slot.cy - retR + 8} V${slot.cy - retR} H${slot.cx - retR + 8}`}
+                  />
+                  <path
+                    d={`M${slot.cx + retR - 8} ${slot.cy - retR} H${slot.cx + retR} V${slot.cy - retR + 8}`}
+                  />
+                  <path
+                    d={`M${slot.cx - retR} ${slot.cy + retR - 8} V${slot.cy + retR} H${slot.cx - retR + 8}`}
+                  />
+                  <path
+                    d={`M${slot.cx + retR - 8} ${slot.cy + retR} H${slot.cx + retR} V${slot.cy + retR - 8}`}
+                  />
+                </g>
+              )}
+
+              <circle
+                cx={slot.cx}
+                cy={slot.cy}
+                r={slot.r + 7}
+                fill="none"
+                stroke="rgba(137,146,181,0.22)"
+                strokeWidth="2"
+              />
+              <circle
+                cx={slot.cx}
+                cy={slot.cy}
+                r={slot.r + 7}
+                fill="none"
+                stroke="#65DDF5"
+                strokeWidth="2.2"
+                strokeDasharray={`${dash} ${circumference}`}
+                transform={`rotate(-90 ${slot.cx} ${slot.cy})`}
+              />
+              <circle
+                cx={slot.cx}
+                cy={slot.cy}
+                r={slot.r}
+                fill={isSelected ? "#9166F5" : "#191D38"}
+                stroke={isSelected ? "#B28AFF" : getStatusStroke(project.status)}
+                strokeWidth="1.4"
+              />
+
+              {satList.map((m, satIdx) => {
+                const angle =
+                  (satIdx / Math.max(satList.length, 1)) * Math.PI * 2 - Math.PI / 2;
+                const sx = slot.cx + Math.cos(angle) * (slot.r + 12);
+                const sy = slot.cy + Math.sin(angle) * (slot.r + 12);
+                return (
+                  <circle
+                    key={m.id}
+                    cx={sx}
+                    cy={sy}
+                    r="2.4"
+                    fill={m.status === "completed" ? "#65DDF5" : "#B28AFF"}
+                    opacity={m.status === "completed" ? 0.95 : 0.7}
+                  />
+                );
+              })}
+
+              <text
+                x={slot.cx}
+                y={slot.cy + 3.5}
+                textAnchor="middle"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize="10"
+                fontWeight="600"
+                fill="#E6E9FF"
+              >
+                {counts.completed}/{counts.total}
+              </text>
+              <text
+                x={slot.cx}
+                y={slot.cy + slot.r + 24}
+                textAnchor="middle"
+                fontFamily="Space Grotesk, sans-serif"
+                fontSize="12"
+                fontWeight="600"
+                fill={isSelected ? "#B28AFF" : "#E6E9FF"}
+              >
+                {project.name}
+              </text>
+              <text
+                x={slot.cx}
+                y={slot.cy + slot.r + 36}
+                textAnchor="middle"
+                fontFamily="JetBrains Mono, monospace"
+                fontSize="9"
+                fill="#8992B5"
+              >
+                {formatPlanetCode(index)} · {project.progress_pct}%
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[9px] uppercase tracking-[0.14em] text-muted">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-violet" />
+            Active
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-lavender" />
+            Paused
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-cyan" />
+            Completed / Orbit Arc
+          </span>
+        </div>
+        <span>Satellites = Linked Missions</span>
+      </div>
+    </>
+  );
+
   return (
     <div className="space-y-5">
       <ReticlePanel variant="holographic" className="p-5 sm:p-6">
         <AsciiHeaderStrip
           code="SEC-03"
-          label="ORBITAL SCHEMATIC"
-          status="2D FALLBACK READY"
+          label="ORBITAL MAP"
+          status={use3D ? "3D WEBGL ACTIVE" : `2D FALLBACK${fallbackReason ? ` · ${fallbackReason.toUpperCase()}` : ""}`}
           className="mb-3"
         />
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -477,8 +729,9 @@ export function GalaxyMapView() {
               Galaxy Map
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-              High-precision 2D SVG orbital schematic and Planet Inspector — permanent
-              accessibility fallback for Phase 7 3D navigation.
+              {use3D
+                ? "Interactive 3D orbital system with damped camera focus, progress rings, and mission satellites. Switch to 2D SVG anytime."
+                : "High-precision 2D SVG orbital schematic and Planet Inspector (automatic fallback under reduced motion or unavailable WebGL)."}
             </p>
           </div>
           <div className="font-mono-tabular flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.12em]">
@@ -488,9 +741,45 @@ export function GalaxyMapView() {
             <span className="rounded-[2px] border border-hairline bg-navy px-2 py-1 text-muted">
               Linked <span className="ml-1 text-lavender">{linkedTotal}</span>
             </span>
-            <span className="rounded-[2px] border border-cyan/35 bg-cyan/10 px-2 py-1 text-cyan">
-              2D SVG
-            </span>
+            <div className="inline-flex items-center gap-1 rounded-[3px] border border-hairline bg-navy p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  play("click");
+                  setWebglFailed(false);
+                  updatePreferences({ renderMode: "3d" });
+                }}
+                disabled={!webglSupported || effectiveReducedMotion}
+                title={
+                  !webglSupported
+                    ? "WebGL unavailable"
+                    : effectiveReducedMotion
+                      ? "Disabled while reduced motion is active"
+                      : "Switch to 3D orbital view"
+                }
+                className={`rounded-[2px] px-2 py-0.5 transition-colors disabled:opacity-40 ${
+                  use3D
+                    ? "bg-cyan/15 text-cyan"
+                    : "text-muted hover:text-primary"
+                }`}
+              >
+                3D
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  play("click");
+                  updatePreferences({ renderMode: "2d" });
+                }}
+                className={`rounded-[2px] px-2 py-0.5 transition-colors ${
+                  !use3D
+                    ? "bg-cyan/15 text-cyan"
+                    : "text-muted hover:text-primary"
+                }`}
+              >
+                2D SVG
+              </button>
+            </div>
           </div>
         </div>
 
@@ -528,232 +817,37 @@ export function GalaxyMapView() {
             <p className="py-12 text-center font-mono-tabular text-xs text-muted">
               {loading ? "Scanning planetary records..." : "No planets detected."}
             </p>
-          ) : (
+          ) : use3D ? (
             <>
-              <svg
-                viewBox="0 0 640 380"
-                role="group"
-                aria-label="Orbital map of project planets"
-                className="h-auto w-full rounded-[3px] border border-hairline bg-space/70"
-              >
-                {SCHEMATIC_STARS.map((star, idx) => (
-                  <circle
-                    key={idx}
-                    cx={star.x}
-                    cy={star.y}
-                    r={star.r}
-                    fill={idx % 2 === 0 ? "#65DDF5" : "#E6E9FF"}
-                    opacity={star.o}
-                  />
-                ))}
-
-                <g fill="none" stroke="rgba(137,146,181,0.14)" strokeWidth="1">
-                  <line x1="20" y1="190" x2="620" y2="190" strokeDasharray="2 6" />
-                  <line x1="320" y1="20" x2="320" y2="360" strokeDasharray="2 6" />
-                  <ellipse cx="320" cy="190" rx="268" ry="140" />
-                  <ellipse cx="320" cy="190" rx="185" ry="96" strokeDasharray="4 6" />
-                  <ellipse cx="320" cy="190" rx="92" ry="48" />
-                </g>
-
-                <g
-                  fontFamily="JetBrains Mono, monospace"
-                  fontSize="8"
-                  fill="rgba(137,146,181,0.55)"
+              <div className="h-[380px] w-full overflow-hidden rounded-[3px] border border-hairline bg-space sm:h-[420px]">
+                <WebGLErrorBoundary
+                  fallback={renderSvgSchematic()}
+                  onError={() => setWebglFailed(true)}
                 >
-                  <text x="320" y="15" textAnchor="middle">
-                    000°
-                  </text>
-                  <text x="628" y="193" textAnchor="end">
-                    090°
-                  </text>
-                  <text x="320" y="372" textAnchor="middle">
-                    180°
-                  </text>
-                  <text x="12" y="193" textAnchor="start">
-                    270°
-                  </text>
-                </g>
-
-                <g>
-                  <circle
-                    cx="320"
-                    cy="190"
-                    r="16"
-                    fill="none"
-                    stroke="rgba(101,221,245,0.3)"
-                    strokeDasharray="3 3"
-                  />
-                  <circle cx="320" cy="190" r="7" fill="#65DDF5" opacity="0.9" />
-                  <text
-                    x="320"
-                    y="218"
-                    textAnchor="middle"
-                    fontFamily="JetBrains Mono, monospace"
-                    fontSize="8"
-                    fill="#8992B5"
-                    letterSpacing="1.2"
+                  <Suspense
+                    fallback={
+                      <div className="flex h-full items-center justify-center font-mono-tabular text-xs uppercase tracking-[0.14em] text-cyan">
+                        Initializing 3D Orbital Engine...
+                      </div>
+                    }
                   >
-                    WAYPOINT
-                  </text>
-                </g>
-
-                {projects.map((project, index) => {
-                  const slot = ORBIT_SLOTS[index % ORBIT_SLOTS.length];
-                  const linked = missions.filter((m) => m.project_id === project.id);
-                  const counts = {
-                    total: linked.length,
-                    completed: linked.filter((m) => m.status === "completed").length,
-                  };
-                  const isSelected = selected?.id === project.id;
-                  const circumference = 2 * Math.PI * (slot.r + 7);
-                  const dash = (project.progress_pct / 100) * circumference;
-                  const satList = linked.slice(0, 6);
-                  const retR = slot.r + 14;
-
-                  return (
-                    <g
-                      key={project.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`${project.name}, ${counts.completed} of ${counts.total} missions, ${project.progress_pct}% progress`}
-                      aria-pressed={isSelected}
-                      onClick={() => handleSelectPlanet(project)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          handleSelectPlanet(project);
-                        }
-                      }}
-                      style={{ cursor: "pointer", outline: "none" }}
-                    >
-                      <line
-                        x1="320"
-                        y1="190"
-                        x2={slot.cx}
-                        y2={slot.cy}
-                        stroke={
-                          isSelected
-                            ? "rgba(178,138,255,0.45)"
-                            : "rgba(137,146,181,0.14)"
-                        }
-                        strokeDasharray="3 4"
-                      />
-
-                      {isSelected && (
-                        <g stroke="#65DDF5" strokeWidth="1.4" fill="none">
-                          <path
-                            d={`M${slot.cx - retR} ${slot.cy - retR + 8} V${slot.cy - retR} H${slot.cx - retR + 8}`}
-                          />
-                          <path
-                            d={`M${slot.cx + retR - 8} ${slot.cy - retR} H${slot.cx + retR} V${slot.cy - retR + 8}`}
-                          />
-                          <path
-                            d={`M${slot.cx - retR} ${slot.cy + retR - 8} V${slot.cy + retR} H${slot.cx - retR + 8}`}
-                          />
-                          <path
-                            d={`M${slot.cx + retR - 8} ${slot.cy + retR} H${slot.cx + retR} V${slot.cy + retR - 8}`}
-                          />
-                        </g>
-                      )}
-
-                      <circle
-                        cx={slot.cx}
-                        cy={slot.cy}
-                        r={slot.r + 7}
-                        fill="none"
-                        stroke="rgba(137,146,181,0.22)"
-                        strokeWidth="2"
-                      />
-                      <circle
-                        cx={slot.cx}
-                        cy={slot.cy}
-                        r={slot.r + 7}
-                        fill="none"
-                        stroke="#65DDF5"
-                        strokeWidth="2.2"
-                        strokeDasharray={`${dash} ${circumference}`}
-                        transform={`rotate(-90 ${slot.cx} ${slot.cy})`}
-                      />
-                      <circle
-                        cx={slot.cx}
-                        cy={slot.cy}
-                        r={slot.r}
-                        fill={isSelected ? "#9166F5" : "#191D38"}
-                        stroke={isSelected ? "#B28AFF" : getStatusStroke(project.status)}
-                        strokeWidth="1.4"
-                      />
-
-                      {satList.map((m, satIdx) => {
-                        const angle = (satIdx / Math.max(satList.length, 1)) * Math.PI * 2 - Math.PI / 2;
-                        const sx = slot.cx + Math.cos(angle) * (slot.r + 12);
-                        const sy = slot.cy + Math.sin(angle) * (slot.r + 12);
-                        return (
-                          <circle
-                            key={m.id}
-                            cx={sx}
-                            cy={sy}
-                            r="2.4"
-                            fill={m.status === "completed" ? "#65DDF5" : "#B28AFF"}
-                            opacity={m.status === "completed" ? 0.95 : 0.7}
-                          />
-                        );
-                      })}
-
-                      <text
-                        x={slot.cx}
-                        y={slot.cy + 3.5}
-                        textAnchor="middle"
-                        fontFamily="JetBrains Mono, monospace"
-                        fontSize="10"
-                        fontWeight="600"
-                        fill="#E6E9FF"
-                      >
-                        {counts.completed}/{counts.total}
-                      </text>
-                      <text
-                        x={slot.cx}
-                        y={slot.cy + slot.r + 24}
-                        textAnchor="middle"
-                        fontFamily="Space Grotesk, sans-serif"
-                        fontSize="12"
-                        fontWeight="600"
-                        fill={isSelected ? "#B28AFF" : "#E6E9FF"}
-                      >
-                        {project.name}
-                      </text>
-                      <text
-                        x={slot.cx}
-                        y={slot.cy + slot.r + 36}
-                        textAnchor="middle"
-                        fontFamily="JetBrains Mono, monospace"
-                        fontSize="9"
-                        fill="#8992B5"
-                      >
-                        {formatPlanetCode(index)} · {project.progress_pct}%
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-
+                    <LazyGalaxyMap3DScene
+                      projects={projects}
+                      missions={missions}
+                      selectedProjectId={selected?.id ?? null}
+                      onSelectProject={handleSelectPlanet}
+                      onContextLost={() => setWebglFailed(true)}
+                    />
+                  </Suspense>
+                </WebGLErrorBoundary>
+              </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono-tabular text-[9px] uppercase tracking-[0.14em] text-muted">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-violet" />
-                    Active
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-lavender" />
-                    Paused
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-cyan" />
-                    Completed / Orbit Arc
-                  </span>
-                </div>
-                <span>Satellites = Linked Missions</span>
+                <span>Drag to Orbit · Scroll to Zoom · Click Planet to Focus</span>
+                <span>2D SVG Fallback Available Above</span>
               </div>
             </>
+          ) : (
+            renderSvgSchematic()
           )}
         </ReticlePanel>
 
