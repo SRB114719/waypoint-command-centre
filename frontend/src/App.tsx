@@ -10,17 +10,20 @@ import {
   fetchProfile,
   fetchProjects,
   updateMission,
+  updateProject,
   type HealthResponse,
   type Mission,
   type MissionCreatePayload,
   type MissionUpdatePayload,
   type ProfileSummary,
   type Project,
+  type ProjectUpdatePayload,
 } from "./lib/api";
 import {
   CommandDeckView,
   type CompletionFeedback,
 } from "./views/CommandDeckView";
+import { GalaxyMapView } from "./views/GalaxyMapView";
 import { MissionsView } from "./views/MissionsView";
 import { PlaceholderView } from "./views/PlaceholderView";
 
@@ -33,18 +36,6 @@ interface PlaceholderMeta {
 }
 
 const PLACEHOLDER_SECTIONS: Partial<Record<NavSectionId, PlaceholderMeta>> = {
-  "galaxy-map": {
-    code: "03",
-    title: "Galaxy Map",
-    milestone: "M2+ Standby",
-    summary:
-      "2D schematic star-chart view of active project planets, mission clusters, and orbital progress. Kept lightweight and strictly non-3D per repository scope.",
-    plannedItems: [
-      "2D SVG orbital layout driven by GET /api/v1/projects",
-      "Planet status overlays linked to pending mission counts",
-      "Direct drill-down into project-filtered mission queues",
-    ],
-  },
   "research-lab": {
     code: "04",
     title: "Research Lab",
@@ -115,6 +106,7 @@ function App() {
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [selectedPlanetId, setSelectedPlanetId] = useState<number | null>(null);
 
   const [feedbackByMission, setFeedbackByMission] = useState<
     Record<number, { alreadyAwarded: boolean; xpDelta: number }>
@@ -292,6 +284,24 @@ function App() {
     [syncAfterMutation],
   );
 
+  const handleUpdateProject = useCallback(
+    async (projectId: number, payload: ProjectUpdatePayload) => {
+      await updateProject(projectId, payload);
+      const [projectsUpdated, profileUpdated] = await Promise.all([
+        fetchProjects(),
+        fetchProfile(),
+      ]);
+      setProjects(projectsUpdated);
+      setProfile(profileUpdated);
+    },
+    [],
+  );
+
+  const handleInspectProject = (projectId: number) => {
+    setSelectedPlanetId(projectId);
+    setActiveSection("galaxy-map");
+  };
+
   const handleOpenProjectMissions = (projectId: number) => {
     setMissionsProjectFilter(projectId);
     setMissionsStatusFilter("all");
@@ -342,8 +352,23 @@ function App() {
               onRefresh={handleRefreshAll}
               onCreateMission={handleCreateMission}
               onCompleteMission={handleCompleteMission}
-              onOpenProjectMissions={handleOpenProjectMissions}
+              onOpenProjectMissions={handleInspectProject}
               onOpenAllMissions={handleOpenAllMissions}
+            />
+          )}
+
+          {activeSection === "galaxy-map" && (
+            <GalaxyMapView
+              projects={projects}
+              missions={allMissions}
+              selectedProjectId={selectedPlanetId}
+              completingId={completingId}
+              loading={loading}
+              onSelectProject={setSelectedPlanetId}
+              onCreateMission={handleCreateMission}
+              onCompleteMission={handleCompleteMission}
+              onUpdateProject={handleUpdateProject}
+              onOpenProjectMissions={handleOpenProjectMissions}
             />
           )}
 

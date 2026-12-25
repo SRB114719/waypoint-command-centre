@@ -25,6 +25,13 @@ export interface Project {
   updated_at: string;
 }
 
+export type ProjectStatus = "active" | "paused" | "completed" | "archived";
+
+export interface ProjectUpdatePayload {
+  status?: ProjectStatus;
+  progress_pct?: number;
+}
+
 export type MissionPriority = "low" | "medium" | "high" | "critical";
 
 export interface Mission {
@@ -154,6 +161,16 @@ export async function fetchProfile(): Promise<ProfileSummary> {
 
 export async function fetchProjects(): Promise<Project[]> {
   return requestJson<Project[]>("/api/v1/projects");
+}
+
+export async function updateProject(
+  projectId: number,
+  payload: ProjectUpdatePayload,
+): Promise<Project> {
+  return requestJson<Project>(`/api/v1/projects/${projectId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function fetchMissions(filters?: MissionFilters): Promise<Mission[]> {
