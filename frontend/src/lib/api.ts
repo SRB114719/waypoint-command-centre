@@ -4,6 +4,15 @@ export interface HealthResponse {
   version: string;
 }
 
+export interface ProfileSummary {
+  user_id: string;
+  total_xp: number;
+  level: number;
+  current_streak: number;
+  completed_missions: number;
+  total_missions: number;
+}
+
 export interface Project {
   id: number;
   user_id: string;
@@ -34,6 +43,14 @@ export interface Mission {
 
 export interface MissionCreatePayload {
   title: string;
+  project_id?: number | null;
+  category?: string;
+  priority?: MissionPriority;
+  xp_reward?: number;
+}
+
+export interface MissionUpdatePayload {
+  title?: string;
   project_id?: number | null;
   category?: string;
   priority?: MissionPriority;
@@ -120,11 +137,19 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(message, response.status);
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return (await response.json()) as T;
 }
 
 export async function fetchHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/api/v1/health");
+}
+
+export async function fetchProfile(): Promise<ProfileSummary> {
+  return requestJson<ProfileSummary>("/api/v1/profile");
 }
 
 export async function fetchProjects(): Promise<Project[]> {
@@ -148,6 +173,22 @@ export async function createMission(payload: MissionCreatePayload): Promise<Miss
   return requestJson<Mission>("/api/v1/missions", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+export async function updateMission(
+  missionId: number,
+  payload: MissionUpdatePayload,
+): Promise<Mission> {
+  return requestJson<Mission>(`/api/v1/missions/${missionId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteMission(missionId: number): Promise<void> {
+  return requestJson<void>(`/api/v1/missions/${missionId}`, {
+    method: "DELETE",
   });
 }
 

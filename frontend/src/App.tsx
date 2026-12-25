@@ -4,12 +4,17 @@ import { TopBar, type LinkState } from "./components/TopBar";
 import {
   completeMission,
   createMission,
+  deleteMission,
   fetchHealth,
   fetchMissions,
+  fetchProfile,
   fetchProjects,
+  updateMission,
   type HealthResponse,
   type Mission,
   type MissionCreatePayload,
+  type MissionUpdatePayload,
+  type ProfileSummary,
   type Project,
 } from "./lib/api";
 import {
@@ -90,17 +95,6 @@ const PLACEHOLDER_SECTIONS: Partial<Record<NavSectionId, PlaceholderMeta>> = {
   },
 };
 
-function deriveFallbackXp(missions: Mission[]): { totalXp: number; level: number } {
-  const totalXp = missions.reduce(
-    (sum, mission) => (mission.status === "completed" ? sum + mission.xp_reward : sum),
-    0,
-  );
-  return {
-    totalXp,
-    level: Math.floor(Math.max(totalXp, 0) / 100) + 1,
-  };
-}
-
 function App() {
   const [activeSection, setActiveSection] = useState<NavSectionId>("command-deck");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -108,6 +102,7 @@ function App() {
 
   const [linkState, setLinkState] = useState<LinkState>("checking");
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [profile, setProfile] = useState<ProfileSummary | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [allMissions, setAllMissions] = useState<Mission[]>([]);
   const [filteredMissions, setFilteredMissions] = useState<Mission[]>([]);
@@ -119,11 +114,8 @@ function App() {
   const [filteredLoading, setFilteredLoading] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [completingId, setCompletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  const [authoritativeXp, setAuthoritativeXp] = useState<{
-    totalXp: number;
-    level: number;
-  } | null>(null);
   const [feedbackByMission, setFeedbackByMission] = useState<
     Record<number, { alreadyAwarded: boolean; xpDelta: number }>
   >({});
@@ -134,8 +126,9 @@ function App() {
     setGlobalError(null);
     setLinkState("checking");
 
-    const [healthRes, projectsRes, missionsRes] = await Promise.allSettled([
+    const [healthRes, profileRes, projectsRes, missionsRes] = await Promise.allSettled([
       fetchHealth(),
+      fetchProfile(),
       fetchProjects(),
       fetchMissions(),
     ]);
@@ -149,6 +142,13 @@ function App() {
     }
 
     const errors: string[] = [];
+
+    if (profileRes.status === "fulfilled") {
+      setProfile(profileRes.value);
+    } else {
+      setProfile(null);
+      errors.push("Unable to load profile from /api/v1/profile");
+    }
 
     if (projectsRes.status === "fulfilled") {
       setProjects(projectsRes.value);
@@ -186,6 +186,20 @@ function App() {
     [],
   );
 
+  const syncAfterMutation = useCallback(async () => {
+    const [profileUpdated, allUpdated, filteredUpdated] = await Promise.all([
+      fetchProfile(),
+      fetchMissions(),
+      fetchMissions({
+        status: missionsStatusFilter,
+        projectId: missionsProjectFilter,
+      }),
+    ]);
+    setProfile(profileUpdated);
+    setAllMissions(allUpdated);
+    setFilteredMissions(filteredUpdated);
+  }, [missionsStatusFilter, missionsProjectFilter]);
+
   useEffect(() => {
     void loadWorkspace();
   }, [loadWorkspace]);
@@ -202,17 +216,42 @@ function App() {
   const handleCreateMission = useCallback(
     async (payload: MissionCreatePayload) => {
       await createMission(payload);
-      const [allUpdated, filteredUpdated] = await Promise.all([
-        fetchMissions(),
-        fetchMissions({
-          status: missionsStatusFilter,
-          projectId: missionsProjectFilter,
-        }),
-      ]);
-      setAllMissions(allUpdated);
-      setFilteredMissions(filteredUpdated);
+      await syncAfterMutation();
     },
-    [missionsStatusFilter, missionsProjectFilter],
+    [syncAfterMutation],
+  );
+
+  const handleUpdateMission = useCallback(
+    async (missionId: number, payload: MissionUpdatePayload) => {
+      await updateMission(missionId, payload);
+      await syncAfterMutation();
+    },
+    [syncAfterMutation],
+  );
+
+  const handleDeleteMission = useCallback(
+    async (missionId: number) => {
+      setDeletingId(missionId);
+      setGlobalError(null);
+      try {
+        await deleteMission(missionId);
+        setFeedbackByMission((prev) => {
+          if (!(missionId in prev)) return prev;
+          const next = { ...prev };
+          delete next[missionId];
+          return next;
+        });
+        setLastCompletion((prev) => (prev?.missionId === missionId ? null : prev));
+        await syncAfterMutation();
+      } catch (err) {
+        setGlobalError(
+          err instanceof Error ? err.message : "Failed to delete mission.",
+        );
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [syncAfterMutation],
   );
 
   const handleCompleteMission = useCallback(
@@ -221,10 +260,11 @@ function App() {
       setGlobalError(null);
       try {
         const result = await completeMission(missionId);
-        setAuthoritativeXp({
-          totalXp: result.total_xp,
-          level: result.level,
-        });
+        setProfile((prev) =>
+          prev
+            ? { ...prev, total_xp: result.total_xp, level: result.level }
+            : prev,
+        );
         setFeedbackByMission((prev) => ({
           ...prev,
           [missionId]: {
@@ -240,15 +280,7 @@ function App() {
           totalXp: result.total_xp,
           level: result.level,
         });
-
-        setAllMissions((prev) =>
-          prev.map((item) => (item.id === result.mission.id ? result.mission : item)),
-        );
-        const filteredUpdated = await fetchMissions({
-          status: missionsStatusFilter,
-          projectId: missionsProjectFilter,
-        });
-        setFilteredMissions(filteredUpdated);
+        await syncAfterMutation();
       } catch (err) {
         setGlobalError(
           err instanceof Error ? err.message : "Failed to complete mission.",
@@ -257,7 +289,7 @@ function App() {
         setCompletingId(null);
       }
     },
-    [missionsStatusFilter, missionsProjectFilter],
+    [syncAfterMutation],
   );
 
   const handleOpenProjectMissions = (projectId: number) => {
@@ -270,8 +302,6 @@ function App() {
     setActiveSection("missions");
   };
 
-  const fallbackXp = deriveFallbackXp(allMissions);
-  const displayXp = authoritativeXp ?? fallbackXp;
   const currentNav =
     NAV_ITEMS.find((item) => item.id === activeSection) ?? NAV_ITEMS[0];
   const placeholderMeta = PLACEHOLDER_SECTIONS[activeSection];
@@ -293,9 +323,7 @@ function App() {
           sectionLabel={currentNav.label}
           linkState={linkState}
           health={health}
-          totalXp={displayXp.totalXp}
-          level={displayXp.level}
-          xpAuthoritative={authoritativeXp !== null}
+          profile={profile}
           onOpenMobileMenu={() => setMobileDrawerOpen(true)}
           onRefresh={handleRefreshAll}
         />
@@ -303,11 +331,9 @@ function App() {
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-20 lg:px-6 md:pb-8">
           {activeSection === "command-deck" && (
             <CommandDeckView
+              profile={profile}
               projects={projects}
               missions={allMissions}
-              totalXp={displayXp.totalXp}
-              level={displayXp.level}
-              xpAuthoritative={authoritativeXp !== null}
               loading={loading}
               globalError={globalError}
               completingId={completingId}
@@ -326,15 +352,20 @@ function App() {
               key={missionsProjectFilter ?? "all"}
               projects={projects}
               missions={filteredMissions}
+              allMissions={allMissions}
               loading={filteredLoading || loading}
+              globalError={globalError}
               statusFilter={missionsStatusFilter}
               projectFilter={missionsProjectFilter}
               completingId={completingId}
+              deletingId={deletingId}
               feedbackByMission={feedbackByMission}
               onStatusFilterChange={setMissionsStatusFilter}
               onProjectFilterChange={setMissionsProjectFilter}
               onRefresh={handleRefreshAll}
               onCreateMission={handleCreateMission}
+              onUpdateMission={handleUpdateMission}
+              onDeleteMission={handleDeleteMission}
               onCompleteMission={handleCompleteMission}
             />
           )}

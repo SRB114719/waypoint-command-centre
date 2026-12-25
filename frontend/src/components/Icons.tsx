@@ -128,3 +128,22 @@ export function RefreshIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function EditIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M10.9 2.7l2.4 2.4-7.8 7.8H3.1v-2.4l7.8-7.8Z" />
+      <path d="M9.4 4.2l2.4 2.4" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M2.8 4.4h10.4M6 4.4V2.9h4v1.5" />
+      <path d="M4.2 4.4l.6 8.4a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.6-8.4" />
+      <path d="M6.7 7v4.1M9.3 7v4.1" />
+    </svg>
+  );
+}

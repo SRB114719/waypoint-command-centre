@@ -2,14 +2,14 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.models.mission import Mission
 from app.models.project import Project
 from app.models.xp_transaction import XpTransaction
-from app.schemas.mission import MissionCreate
+from app.schemas.mission import MissionCreate, MissionUpdate
 
 MISSION_COMPLETED_REASON = "mission_completed"
 XP_PER_LEVEL = 100
@@ -84,6 +84,61 @@ def list_missions(
         stmt = stmt.where(Mission.project_id == project_id)
     stmt = stmt.order_by(Mission.created_at.desc(), Mission.id.desc())
     return list(db.scalars(stmt).all())
+
+
+def update_mission(
+    db: Session,
+    user_id: str,
+    mission_id: int,
+    payload: MissionUpdate,
+) -> Mission:
+    mission = db.scalar(
+        select(Mission).where(
+            Mission.id == mission_id,
+            Mission.user_id == user_id,
+        )
+    )
+    if mission is None:
+        raise MissionNotFoundError(f"Mission {mission_id} not found")
+
+    if "project_id" in payload.model_fields_set:
+        if payload.project_id is not None:
+            project = db.scalar(
+                select(Project).where(
+                    Project.id == payload.project_id,
+                    Project.user_id == user_id,
+                )
+            )
+            if project is None:
+                raise ProjectNotFoundError(f"Project {payload.project_id} not found")
+        mission.project_id = payload.project_id
+
+    for field_name in ("title", "category", "priority", "xp_reward"):
+        if field_name in payload.model_fields_set:
+            setattr(mission, field_name, getattr(payload, field_name))
+
+    db.commit()
+    db.refresh(mission)
+    return mission
+
+
+def delete_mission(db: Session, user_id: str, mission_id: int) -> None:
+    mission = db.scalar(
+        select(Mission).where(
+            Mission.id == mission_id,
+            Mission.user_id == user_id,
+        )
+    )
+    if mission is None:
+        raise MissionNotFoundError(f"Mission {mission_id} not found")
+
+    db.execute(
+        update(XpTransaction)
+        .where(XpTransaction.mission_id == mission.id)
+        .values(mission_id=None)
+    )
+    db.delete(mission)
+    db.commit()
 
 
 def complete_mission(

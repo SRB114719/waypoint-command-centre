@@ -5,6 +5,7 @@ import type {
   Mission,
   MissionCreatePayload,
   MissionPriority,
+  ProfileSummary,
   Project,
 } from "../lib/api";
 import {
@@ -25,11 +26,9 @@ export interface CompletionFeedback {
 }
 
 interface CommandDeckViewProps {
+  profile: ProfileSummary | null;
   projects: Project[];
   missions: Mission[];
-  totalXp: number;
-  level: number;
-  xpAuthoritative: boolean;
   loading: boolean;
   globalError: string | null;
   completingId: number | null;
@@ -43,11 +42,9 @@ interface CommandDeckViewProps {
 }
 
 export function CommandDeckView({
+  profile,
   projects,
   missions,
-  totalXp,
-  level,
-  xpAuthoritative,
   loading,
   globalError,
   completingId,
@@ -67,8 +64,15 @@ export function CommandDeckView({
   const [formError, setFormError] = useState<string | null>(null);
 
   const today = new Date();
-  const pendingCount = missions.filter((m) => m.status !== "completed").length;
-  const completedCount = missions.filter((m) => m.status === "completed").length;
+  const totalMissions = profile ? profile.total_missions : missions.length;
+  const completedCount = profile
+    ? profile.completed_missions
+    : missions.filter((m) => m.status === "completed").length;
+  const pendingCount = Math.max(0, totalMissions - completedCount);
+  const currentStreak = profile?.current_streak ?? 0;
+  const totalXp = profile?.total_xp ?? 0;
+  const level = profile?.level ?? 1;
+
   const todaysMissions = missions.filter(
     (m) =>
       m.status !== "completed" ||
@@ -81,6 +85,20 @@ export function CommandDeckView({
 
   const projectById = new Map<number, Project>();
   projects.forEach((p) => projectById.set(p.id, p));
+
+  const missionCountsByProject = new Map<number, { completed: number; total: number }>();
+  for (const mission of missions) {
+    if (mission.project_id === null) continue;
+    const entry = missionCountsByProject.get(mission.project_id) ?? {
+      completed: 0,
+      total: 0,
+    };
+    entry.total += 1;
+    if (mission.status === "completed") {
+      entry.completed += 1;
+    }
+    missionCountsByProject.set(mission.project_id, entry);
+  }
 
   const handleQuickAdd = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -116,19 +134,19 @@ export function CommandDeckView({
   };
 
   return (
-    <div className="space-y-5">
-      <ReticlePanel className="p-5">
+    <div className="space-y-6">
+      <ReticlePanel className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-cyan">
               Sector 01 // Mission Briefing
             </div>
-            <h2 className="font-display text-xl font-semibold text-primary sm:text-2xl">
+            <h2 className="font-display text-2xl font-semibold text-primary">
               Command Deck
             </h2>
-            <p className="max-w-2xl text-sm text-muted">
-              Authoritative local telemetry for active orbital projects, mission queue
-              execution, and idempotent XP awards.
+            <p className="max-w-2xl text-sm leading-relaxed text-muted">
+              Authoritative local telemetry synced from the FastAPI ledger for active
+              orbital projects, mission execution, and idempotent XP awards.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -151,28 +169,40 @@ export function CommandDeckView({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-3 border-t border-hairline pt-4">
-          <div>
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-[3px] border border-hairline bg-navy/70 px-3.5 py-2.5">
             <div className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
               Pending Queue
             </div>
-            <div className="font-mono-tabular mt-0.5 text-lg font-semibold text-primary">
+            <div className="font-mono-tabular mt-1 text-xl font-semibold text-primary">
               {pendingCount}
             </div>
           </div>
-          <div>
+          <div className="rounded-[3px] border border-hairline bg-navy/70 px-3.5 py-2.5">
             <div className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
               Completed
             </div>
-            <div className="font-mono-tabular mt-0.5 text-lg font-semibold text-cyan">
+            <div className="font-mono-tabular mt-1 text-xl font-semibold text-cyan">
               {completedCount}
+              <span className="ml-1 text-xs font-normal text-muted">
+                / {totalMissions}
+              </span>
             </div>
           </div>
-          <div>
+          <div className="rounded-[3px] border border-hairline bg-navy/70 px-3.5 py-2.5">
+            <div className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
+              Streak
+            </div>
+            <div className="font-mono-tabular mt-1 text-xl font-semibold text-primary">
+              {currentStreak}
+              <span className="ml-1 text-xs font-normal text-muted">d</span>
+            </div>
+          </div>
+          <div className="rounded-[3px] border border-hairline bg-navy/70 px-3.5 py-2.5">
             <div className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
               Active Planets
             </div>
-            <div className="font-mono-tabular mt-0.5 text-lg font-semibold text-lavender">
+            <div className="font-mono-tabular mt-1 text-xl font-semibold text-lavender">
               {projects.length}
             </div>
           </div>
@@ -189,46 +219,46 @@ export function CommandDeckView({
       )}
 
       <ReticlePanel className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-muted">
               Progression Core
             </div>
             <div className="mt-1 flex items-baseline gap-3">
               <span className="font-display text-lg font-semibold text-primary">
-                Level {String(level).padStart(2, "0")}
+                Level {profile ? String(level).padStart(2, "0") : "--"}
               </span>
               <span className="font-mono-tabular text-sm text-cyan">
-                {totalXp} XP
+                {profile ? `${totalXp} XP` : "— XP"}
               </span>
             </div>
           </div>
-          <div className="font-mono-tabular flex items-center gap-2 text-[10px] uppercase tracking-[0.14em]">
+          <div className="font-mono-tabular flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.14em]">
             <span
               className={`rounded-[2px] border px-2 py-0.5 ${
-                xpAuthoritative
+                profile
                   ? "border-cyan/40 bg-cyan/10 text-cyan"
                   : "border-hairline bg-navy text-muted"
               }`}
             >
-              {xpAuthoritative ? "Server Authoritative" : "Ledger Readout"}
+              {profile ? "Server Authoritative // /profile" : "Awaiting Profile"}
             </span>
             <span className="text-muted">
-              {xpIntoLevel} / 100 XP
+              {profile ? `${xpIntoLevel} / 100 XP TO LVL ${String(level + 1).padStart(2, "0")}` : "— / 100 XP"}
             </span>
           </div>
         </div>
 
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-[2px] border border-hairline bg-navy">
+        <div className="mt-3.5 h-2 w-full overflow-hidden rounded-[2px] border border-hairline bg-navy">
           <div
             className="h-full bg-violet transition-[width] duration-200"
-            style={{ width: `${xpProgressPct}%` }}
+            style={{ width: `${profile ? xpProgressPct : 0}%` }}
           />
         </div>
 
         {lastCompletion && (
           <div
-            className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[3px] border px-3 py-2 font-mono-tabular text-[11px] ${
+            className={`mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-[3px] border px-3 py-2 font-mono-tabular text-[11px] ${
               lastCompletion.alreadyAwarded
                 ? "border-lavender/40 bg-lavender/10 text-lavender"
                 : "border-cyan/40 bg-cyan/10 text-cyan"
@@ -239,8 +269,8 @@ export function CommandDeckView({
             </span>
             <span>
               {lastCompletion.alreadyAwarded
-                ? "ALREADY_AWARDED: TRUE // XP_DELTA: +0 XP"
-                : `ALREADY_AWARDED: FALSE // XP_DELTA: +${lastCompletion.xpDelta} XP`}
+                ? "already_awarded: true // xp_delta: +0 XP"
+                : `already_awarded: false // xp_delta: +${lastCompletion.xpDelta} XP`}
             </span>
           </div>
         )}
@@ -255,7 +285,7 @@ export function CommandDeckView({
             Project Planets
           </h3>
           <span className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
-            {projects.length} TRACKED
+            {projects.length} TRACKED // {missions.length} MISSIONS
           </span>
         </div>
 
@@ -270,8 +300,15 @@ export function CommandDeckView({
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map((project, index) => {
-              const linked = missions.filter((m) => m.project_id === project.id);
-              const linkedDone = linked.filter((m) => m.status === "completed").length;
+              const counts = missionCountsByProject.get(project.id) ?? {
+                completed: 0,
+                total: 0,
+              };
+              const missionPct =
+                counts.total > 0
+                  ? Math.round((counts.completed / counts.total) * 100)
+                  : 0;
+
               return (
                 <ReticlePanel key={project.id} as="article" className="flex flex-col p-4">
                   <div className="flex items-center justify-between gap-2">
@@ -287,22 +324,38 @@ export function CommandDeckView({
                   </h4>
                   <p className="mt-0.5 text-xs text-muted">{project.subtitle}</p>
 
-                  <div className="mt-4 space-y-1.5">
-                    <div className="flex items-center justify-between font-mono-tabular text-[11px]">
-                      <span className="text-muted">ORBIT PROGRESS</span>
-                      <span className="text-primary">{project.progress_pct}%</span>
+                  <div className="mt-4 space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between font-mono-tabular text-[10px]">
+                        <span className="text-muted">ORBIT PROGRESS</span>
+                        <span className="text-primary">{project.progress_pct}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-[2px] border border-hairline bg-navy">
+                        <div
+                          className="h-full bg-cyan"
+                          style={{
+                            width: `${Math.max(0, Math.min(100, project.progress_pct))}%`,
+                          }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-[2px] border border-hairline bg-navy">
-                      <div
-                        className="h-full bg-cyan"
-                        style={{ width: `${Math.max(0, Math.min(100, project.progress_pct))}%` }}
-                      />
+
+                    <div className="flex items-center justify-between font-mono-tabular text-[10px]">
+                      <span className="text-muted">LINKED MISSIONS</span>
+                      <span className={counts.total > 0 ? "text-lavender" : "text-muted"}>
+                        {counts.completed}/{counts.total}
+                        {counts.total > 0 ? ` (${missionPct}%)` : ""}
+                      </span>
                     </div>
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3">
                     <span className="font-mono-tabular text-[10px] uppercase tracking-[0.1em] text-muted">
-                      {linkedDone}/{linked.length} MISSIONS
+                      {counts.total === 0
+                        ? "NO ACTIVE TASKS"
+                        : counts.completed === counts.total
+                          ? "QUEUE CLEARED"
+                          : `${counts.total - counts.completed} REMAINING`}
                     </span>
                     <button
                       type="button"
@@ -458,7 +511,7 @@ export function CommandDeckView({
                     key={mission.id}
                     className="flex flex-wrap items-center justify-between gap-3 py-3"
                   >
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono-tabular text-[10px] text-muted">
                           {formatMissionCode(mission.id)}
@@ -486,17 +539,25 @@ export function CommandDeckView({
                       >
                         {mission.title}
                       </div>
-                      {feedback && (
-                        <div
-                          className={`font-mono-tabular text-[10px] ${
-                            feedback.alreadyAwarded ? "text-lavender" : "text-cyan"
-                          }`}
-                        >
-                          {feedback.alreadyAwarded
-                            ? `ALREADY AWARDED // XP DELTA: +0 XP`
-                            : `AWARDED // XP DELTA: +${feedback.xpDelta} XP`}
+                      {feedback ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`font-mono-tabular rounded-[2px] border px-1.5 py-0.5 text-[10px] ${
+                              feedback.alreadyAwarded
+                                ? "border-lavender/40 bg-lavender/10 text-lavender"
+                                : "border-cyan/40 bg-cyan/10 text-cyan"
+                            }`}
+                          >
+                            {feedback.alreadyAwarded
+                              ? "already_awarded: true · +0 XP"
+                              : `already_awarded: false · +${feedback.xpDelta} XP`}
+                          </span>
                         </div>
-                      )}
+                      ) : isCompleted ? (
+                        <span className="inline-block rounded-[2px] border border-hairline bg-navy px-1.5 py-0.5 font-mono-tabular text-[9px] uppercase tracking-[0.1em] text-muted">
+                          XP Locked · Verify Idempotency
+                        </span>
+                      ) : null}
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2.5">

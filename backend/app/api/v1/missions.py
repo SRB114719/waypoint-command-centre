@@ -1,17 +1,24 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_db
-from app.schemas.mission import MissionCompleteResponse, MissionCreate, MissionRead
+from app.schemas.mission import (
+    MissionCompleteResponse,
+    MissionCreate,
+    MissionRead,
+    MissionUpdate,
+)
 from app.services.missions import (
     MissionNotFoundError,
     ProjectNotFoundError,
     complete_mission,
     create_mission,
+    delete_mission,
     list_missions,
+    update_mission,
 )
 
 router = APIRouter(prefix="/missions", tags=["missions"])
@@ -44,6 +51,46 @@ def list_missions_endpoint(
         project_id=project_id,
     )
     return [MissionRead.model_validate(m) for m in missions]
+
+
+@router.patch("/{mission_id}", response_model=MissionRead)
+def update_mission_endpoint(
+    mission_id: int,
+    payload: MissionUpdate,
+    db: DbSession,
+) -> MissionRead:
+    try:
+        mission = update_mission(
+            db,
+            user_id=settings.default_user_id,
+            mission_id=mission_id,
+            payload=payload,
+        )
+    except (MissionNotFoundError, ProjectNotFoundError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    return MissionRead.model_validate(mission)
+
+
+@router.delete("/{mission_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_mission_endpoint(
+    mission_id: int,
+    db: DbSession,
+) -> Response:
+    try:
+        delete_mission(
+            db,
+            user_id=settings.default_user_id,
+            mission_id=mission_id,
+        )
+    except MissionNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{mission_id}/complete", response_model=MissionCompleteResponse)

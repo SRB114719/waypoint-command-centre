@@ -1,4 +1,4 @@
-import type { HealthResponse } from "../lib/api";
+import type { HealthResponse, ProfileSummary } from "../lib/api";
 import { MenuIcon } from "./Icons";
 
 export type LinkState = "checking" | "online" | "offline";
@@ -7,9 +7,7 @@ interface TopBarProps {
   sectionLabel: string;
   linkState: LinkState;
   health: HealthResponse | null;
-  totalXp: number;
-  level: number;
-  xpAuthoritative: boolean;
+  profile: ProfileSummary | null;
   onOpenMobileMenu: () => void;
   onRefresh: () => void;
 }
@@ -25,9 +23,7 @@ export function TopBar({
   sectionLabel,
   linkState,
   health,
-  totalXp,
-  level,
-  xpAuthoritative,
+  profile,
   onOpenMobileMenu,
   onRefresh,
 }: TopBarProps) {
@@ -91,17 +87,19 @@ export function TopBar({
 
           <div
             title={
-              xpAuthoritative
-                ? "Authoritative XP synced from backend completion ledger"
-                : "XP ledger readout derived from completed missions; syncs authoritatively on completion"
+              profile
+                ? `Authoritative profile (${profile.user_id}): ${profile.completed_missions}/${profile.total_missions} completed · streak ${profile.current_streak}`
+                : "Awaiting authoritative profile from GET /api/v1/profile"
             }
             className="inline-flex items-center gap-2 rounded-[3px] border border-violet/45 bg-violet/10 px-2.5 py-1 text-[11px]"
           >
             <span className="text-lavender">
-              LVL {String(level).padStart(2, "0")}
+              LVL {profile ? String(profile.level).padStart(2, "0") : "--"}
             </span>
             <span className="text-muted">//</span>
-            <span className="text-primary">{totalXp} XP</span>
+            <span className="text-primary">
+              {profile ? `${profile.total_xp} XP` : "— XP"}
+            </span>
           </div>
         </div>
       </div>
