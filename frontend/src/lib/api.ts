@@ -6,11 +6,75 @@ export interface HealthResponse {
 
 export interface ProfileSummary {
   user_id: string;
+  callsign: string;
+  role_title: string;
   total_xp: number;
   level: number;
   current_streak: number;
+  longest_streak: number;
+  last_active_date: string | null;
+  preferences_json: Record<string, unknown>;
   completed_missions: number;
   total_missions: number;
+}
+
+export interface ProfileUpdatePayload {
+  callsign?: string;
+  role_title?: string;
+  preferences_json?: Record<string, unknown>;
+}
+
+export interface AchievementRecord {
+  code: string;
+  title: string;
+  description: string;
+  category: string;
+  unlocked: boolean;
+  unlocked_at: string | null;
+}
+
+export type ActivityKind = "xp_award" | "mission_completed" | "achievement_unlocked";
+
+export interface ActivityEntry {
+  id: string;
+  kind: ActivityKind;
+  title: string;
+  detail: string;
+  xp_delta: number | null;
+  mission_id: number | null;
+  project_id: number | null;
+  timestamp: string;
+}
+
+export interface Note {
+  id: number;
+  user_id: string;
+  project_id: number | null;
+  title: string;
+  body: string;
+  tags_json: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoteCreatePayload {
+  title: string;
+  body?: string;
+  project_id?: number | null;
+  tags_json?: string[];
+}
+
+export interface NoteUpdatePayload {
+  title?: string;
+  body?: string;
+  project_id?: number | null;
+  tags_json?: string[];
+}
+
+export interface NoteFilters {
+  projectId?: number | null;
+  q?: string;
+  tag?: string;
 }
 
 export interface Project {
@@ -70,6 +134,7 @@ export interface MissionCompleteResponse {
   xp_delta: number;
   total_xp: number;
   level: number;
+  newly_unlocked_achievements?: string[];
 }
 
 export interface MissionFilters {
@@ -157,6 +222,72 @@ export async function fetchHealth(): Promise<HealthResponse> {
 
 export async function fetchProfile(): Promise<ProfileSummary> {
   return requestJson<ProfileSummary>("/api/v1/profile");
+}
+
+export async function updateProfile(
+  payload: ProfileUpdatePayload,
+): Promise<ProfileSummary> {
+  return requestJson<ProfileSummary>("/api/v1/profile", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchAchievements(): Promise<AchievementRecord[]> {
+  return requestJson<AchievementRecord[]>("/api/v1/achievements");
+}
+
+export async function fetchActivity(options?: {
+  limit?: number;
+  kind?: ActivityKind | "all";
+}): Promise<ActivityEntry[]> {
+  const params = new URLSearchParams();
+  if (typeof options?.limit === "number") {
+    params.set("limit", String(options.limit));
+  }
+  if (options?.kind && options.kind !== "all") {
+    params.set("kind", options.kind);
+  }
+  const query = params.toString();
+  return requestJson<ActivityEntry[]>(`/api/v1/activity${query ? `?${query}` : ""}`);
+}
+
+export async function fetchNotes(filters?: NoteFilters): Promise<Note[]> {
+  const params = new URLSearchParams();
+  if (typeof filters?.projectId === "number") {
+    params.set("project_id", String(filters.projectId));
+  }
+  if (filters?.q && filters.q.trim()) {
+    params.set("q", filters.q.trim());
+  }
+  if (filters?.tag && filters.tag.trim()) {
+    params.set("tag", filters.tag.trim());
+  }
+  const query = params.toString();
+  return requestJson<Note[]>(`/api/v1/notes${query ? `?${query}` : ""}`);
+}
+
+export async function createNote(payload: NoteCreatePayload): Promise<Note> {
+  return requestJson<Note>("/api/v1/notes", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateNote(
+  noteId: number,
+  payload: NoteUpdatePayload,
+): Promise<Note> {
+  return requestJson<Note>(`/api/v1/notes/${noteId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteNote(noteId: number): Promise<void> {
+  return requestJson<void>(`/api/v1/notes/${noteId}`, {
+    method: "DELETE",
+  });
 }
 
 export async function fetchProjects(): Promise<Project[]> {

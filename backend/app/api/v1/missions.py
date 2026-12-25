@@ -116,4 +116,5 @@ def complete_mission_endpoint(
         xp_delta=result.xp_delta,
         total_xp=result.total_xp,
         level=result.level,
+        newly_unlocked_achievements=result.newly_unlocked_achievements,
     )

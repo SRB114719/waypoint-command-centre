@@ -74,16 +74,8 @@ export const SECTORS: SectorMeta[] = [
     coords: "RA 11h30m · +28°",
     label: "Research Lab",
     shortLabel: "Lab",
-    placeholder: true,
+    placeholder: false,
     icon: ResearchIcon,
-    milestone: "Phase 5",
-    summary:
-      "Structured engineering logbook and technical notes archive backed by the existing Note SQLAlchemy model and portable tags_json metadata.",
-    plannedItems: [
-      "Project-linked markdown research notes CRUD",
-      "Tag matrix filtering backed by REST endpoints",
-      "Cross-reference linking to active missions",
-    ],
   },
   {
     id: "achievements",
@@ -92,16 +84,8 @@ export const SECTORS: SectorMeta[] = [
     coords: "RA 14h05m · +07°",
     label: "Achievements",
     shortLabel: "Awards",
-    placeholder: true,
+    placeholder: false,
     icon: AchievementsIcon,
-    milestone: "Phase 5",
-    summary:
-      "Backend-authoritative expedition records and commendations backed by the Achievement model with unique (user_id, code) unlock guarantees.",
-    plannedItems: [
-      "Server-computed unlock evaluation inside mission completion",
-      "Streak ladder and pixel-art commendation badges",
-      "Unlock history timestamps in tabular JetBrains Mono",
-    ],
   },
   {
     id: "comms-array",
@@ -128,16 +112,8 @@ export const SECTORS: SectorMeta[] = [
     coords: "RA 18h48m · +03°",
     label: "Activity Logs",
     shortLabel: "Logs",
-    placeholder: true,
+    placeholder: false,
     icon: LogsIcon,
-    milestone: "Phase 5",
-    summary:
-      "Immutable chronological audit stream combining mission completions and authoritative XpTransaction ledger entries.",
-    plannedItems: [
-      "Idempotent XP transaction audit feed",
-      "Mission status transition timestamps",
-      "Retro-futuristic ASCII/monospace telemetry stream",
-    ],
   },
   {
     id: "system-diagnostics",

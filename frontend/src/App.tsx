@@ -11,10 +11,13 @@ import { usePreferences } from "./contexts/PreferencesContext";
 import { SoundProvider } from "./contexts/SoundContext";
 import { useWorkspace, WorkspaceProvider } from "./contexts/WorkspaceContext";
 import { getSectorByPath, SECTORS } from "./lib/sectors";
+import { AchievementsView } from "./views/AchievementsView";
+import { ActivityLogsView } from "./views/ActivityLogsView";
 import { CommandDeckView } from "./views/CommandDeckView";
 import { GalaxyMapView } from "./views/GalaxyMapView";
 import { MissionsView } from "./views/MissionsView";
 import { PlaceholderView } from "./views/PlaceholderView";
+import { ResearchLabView } from "./views/ResearchLabView";
 
 const BOOT_SESSION_KEY = "waypoint.boot.session.v1";
 const BOOT_SEEN_KEY = "waypoint.boot.seen.v1";
@@ -137,6 +140,9 @@ function Shell() {
                   <Route path="/" element={<CommandDeckView />} />
                   <Route path="/missions" element={<MissionsView />} />
                   <Route path="/galaxy" element={<GalaxyMapView />} />
+                  <Route path="/research" element={<ResearchLabView />} />
+                  <Route path="/achievements" element={<AchievementsView />} />
+                  <Route path="/logs" element={<ActivityLogsView />} />
                   {SECTORS.filter((sector) => sector.placeholder).map((sector) => (
                     <Route
                       key={sector.id}

@@ -10,6 +10,7 @@ from app.models.mission import Mission
 from app.models.project import Project
 from app.models.xp_transaction import XpTransaction
 from app.schemas.mission import MissionCreate, MissionUpdate
+from app.services.achievements import evaluate_and_unlock_achievements, update_user_streak
 
 MISSION_COMPLETED_REASON = "mission_completed"
 XP_PER_LEVEL = 100
@@ -31,6 +32,7 @@ class MissionCompletionResult:
     xp_delta: int
     total_xp: int
     level: int
+    newly_unlocked_achievements: list[str]
 
 
 def calculate_level(total_xp: int) -> int:
@@ -168,6 +170,16 @@ def complete_mission(
                 amount=mission.xp_reward,
             )
             db.add(award)
+            db.flush()
+
+            completed_at_utc = mission.completed_at
+            if completed_at_utc.tzinfo is None:
+                active_date = completed_at_utc.date()
+            else:
+                active_date = completed_at_utc.astimezone(UTC).date()
+            update_user_streak(db, user_id, active_date)
+            newly_unlocked = evaluate_and_unlock_achievements(db, user_id)
+
             db.commit()
             db.refresh(mission)
 
@@ -178,6 +190,7 @@ def complete_mission(
                 xp_delta=mission.xp_reward,
                 total_xp=total_xp,
                 level=calculate_level(total_xp),
+                newly_unlocked_achievements=newly_unlocked,
             )
         except IntegrityError:
             db.rollback()
@@ -197,6 +210,7 @@ def complete_mission(
                 xp_delta=0,
                 total_xp=total_xp,
                 level=calculate_level(total_xp),
+                newly_unlocked_achievements=[],
             )
         except OperationalError:
             db.rollback()

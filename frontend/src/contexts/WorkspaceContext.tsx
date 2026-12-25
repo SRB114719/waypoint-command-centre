@@ -10,18 +10,33 @@ import {
 import {
   completeMission as completeMissionApi,
   createMission as createMissionApi,
+  createNote as createNoteApi,
   deleteMission as deleteMissionApi,
+  deleteNote as deleteNoteApi,
+  fetchAchievements,
+  fetchActivity,
   fetchHealth,
   fetchMissions,
+  fetchNotes,
   fetchProfile,
   fetchProjects,
   updateMission as updateMissionApi,
+  updateNote as updateNoteApi,
+  updateProfile as updateProfileApi,
   updateProject as updateProjectApi,
+  type AchievementRecord,
+  type ActivityEntry,
+  type ActivityKind,
   type HealthResponse,
   type Mission,
   type MissionCreatePayload,
   type MissionUpdatePayload,
+  type Note,
+  type NoteCreatePayload,
+  type NoteFilters,
+  type NoteUpdatePayload,
   type ProfileSummary,
+  type ProfileUpdatePayload,
   type Project,
   type ProjectUpdatePayload,
 } from "../lib/api";
@@ -36,6 +51,7 @@ export interface CompletionFeedback {
   xpDelta: number;
   totalXp: number;
   level: number;
+  newlyUnlockedAchievements: string[];
 }
 
 interface WorkspaceContextValue {
@@ -45,6 +61,10 @@ interface WorkspaceContextValue {
   projects: Project[];
   allMissions: Mission[];
   filteredMissions: Mission[];
+  achievements: AchievementRecord[];
+  activity: ActivityEntry[];
+  notes: Note[];
+  notesLoading: boolean;
   missionsStatusFilter: string;
   missionsProjectFilter: number | null;
   loading: boolean;
@@ -57,6 +77,12 @@ interface WorkspaceContextValue {
   setMissionsStatusFilter: (status: string) => void;
   setMissionsProjectFilter: (projectId: number | null) => void;
   refreshAll: () => void;
+  updateProfile: (payload: ProfileUpdatePayload) => Promise<void>;
+  refreshActivity: (kind?: ActivityKind | "all") => Promise<void>;
+  refreshNotes: (filters?: NoteFilters) => Promise<void>;
+  createNote: (payload: NoteCreatePayload) => Promise<Note>;
+  updateNote: (noteId: number, payload: NoteUpdatePayload) => Promise<Note>;
+  deleteNote: (noteId: number) => Promise<void>;
   createMission: (payload: MissionCreatePayload) => Promise<void>;
   updateMission: (missionId: number, payload: MissionUpdatePayload) => Promise<void>;
   deleteMission: (missionId: number) => Promise<void>;
@@ -75,6 +101,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [allMissions, setAllMissions] = useState<Mission[]>([]);
   const [filteredMissions, setFilteredMissions] = useState<Mission[]>([]);
+  const [achievements, setAchievements] = useState<AchievementRecord[]>([]);
+  const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [notesLoading, setNotesLoading] = useState(false);
 
   const [missionsStatusFilter, setMissionsStatusFilter] = useState<string>("all");
   const [missionsProjectFilter, setMissionsProjectFilter] = useState<number | null>(
@@ -99,11 +129,22 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setGlobalError(null);
     setLinkState("checking");
 
-    const [healthRes, profileRes, projectsRes, missionsRes] = await Promise.allSettled([
+    const [
+      healthRes,
+      profileRes,
+      projectsRes,
+      missionsRes,
+      achievementsRes,
+      activityRes,
+      notesRes,
+    ] = await Promise.allSettled([
       fetchHealth(),
       fetchProfile(),
       fetchProjects(),
       fetchMissions(),
+      fetchAchievements(),
+      fetchActivity({ limit: 80 }),
+      fetchNotes(),
     ]);
 
     if (healthRes.status === "fulfilled") {
@@ -135,6 +176,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       errors.push("Unable to load missions from /api/v1/missions");
     }
 
+    if (achievementsRes.status === "fulfilled") {
+      setAchievements(achievementsRes.value);
+    }
+
+    if (activityRes.status === "fulfilled") {
+      setActivity(activityRes.value);
+    }
+
+    if (notesRes.status === "fulfilled") {
+      setNotes(notesRes.value);
+    }
+
     if (errors.length > 0) {
       setGlobalError(errors.join(" | "));
     }
@@ -160,17 +213,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 
   const syncAfterMutation = useCallback(async () => {
-    const [profileUpdated, allUpdated, filteredUpdated] = await Promise.all([
+    const [
+      profileUpdated,
+      allUpdated,
+      filteredUpdated,
+      achievementsUpdated,
+      activityUpdated,
+    ] = await Promise.all([
       fetchProfile(),
       fetchMissions(),
       fetchMissions({
         status: missionsStatusFilter,
         projectId: missionsProjectFilter,
       }),
+      fetchAchievements(),
+      fetchActivity({ limit: 80 }),
     ]);
     setProfile(profileUpdated);
     setAllMissions(allUpdated);
     setFilteredMissions(filteredUpdated);
+    setAchievements(achievementsUpdated);
+    setActivity(activityUpdated);
   }, [missionsStatusFilter, missionsProjectFilter]);
 
   useEffect(() => {
@@ -186,6 +249,89 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     void loadWorkspace();
     void loadFilteredMissions(missionsStatusFilter, missionsProjectFilter);
   }, [play, loadWorkspace, loadFilteredMissions, missionsStatusFilter, missionsProjectFilter]);
+
+  const updateProfile = useCallback(
+    async (payload: ProfileUpdatePayload) => {
+      try {
+        const updated = await updateProfileApi(payload);
+        setProfile(updated);
+        play("click");
+      } catch (err) {
+        play("error");
+        throw err;
+      }
+    },
+    [play],
+  );
+
+  const refreshActivity = useCallback(async (kind?: ActivityKind | "all") => {
+    try {
+      const entries = await fetchActivity({ limit: 100, kind });
+      setActivity(entries);
+    } catch (err) {
+      setGlobalError(
+        err instanceof Error ? err.message : "Unable to load activity ledger.",
+      );
+    }
+  }, []);
+
+  const refreshNotes = useCallback(async (filters?: NoteFilters) => {
+    setNotesLoading(true);
+    try {
+      const items = await fetchNotes(filters);
+      setNotes(items);
+    } catch (err) {
+      setGlobalError(
+        err instanceof Error ? err.message : "Unable to load research notes.",
+      );
+    } finally {
+      setNotesLoading(false);
+    }
+  }, []);
+
+  const createNote = useCallback(
+    async (payload: NoteCreatePayload) => {
+      try {
+        const created = await createNoteApi(payload);
+        play("click");
+        setNotes((prev) => [created, ...prev]);
+        return created;
+      } catch (err) {
+        play("error");
+        throw err;
+      }
+    },
+    [play],
+  );
+
+  const updateNote = useCallback(
+    async (noteId: number, payload: NoteUpdatePayload) => {
+      try {
+        const updated = await updateNoteApi(noteId, payload);
+        play("click");
+        setNotes((prev) => prev.map((n) => (n.id === noteId ? updated : n)));
+        return updated;
+      } catch (err) {
+        play("error");
+        throw err;
+      }
+    },
+    [play],
+  );
+
+  const deleteNote = useCallback(
+    async (noteId: number) => {
+      try {
+        await deleteNoteApi(noteId);
+        play("click");
+        setNotes((prev) => prev.filter((n) => n.id !== noteId));
+      } catch (err) {
+        play("error");
+        throw err;
+      }
+    },
+    [play],
+  );
 
   const createMission = useCallback(
     async (payload: MissionCreatePayload) => {
@@ -266,6 +412,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           xpDelta: result.xp_delta,
           totalXp: result.total_xp,
           level: result.level,
+          newlyUnlockedAchievements: result.newly_unlocked_achievements ?? [],
         });
         await syncAfterMutation();
       } catch (err) {
@@ -307,6 +454,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       projects,
       allMissions,
       filteredMissions,
+      achievements,
+      activity,
+      notes,
+      notesLoading,
       missionsStatusFilter,
       missionsProjectFilter,
       loading,
@@ -319,6 +470,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setMissionsStatusFilter,
       setMissionsProjectFilter,
       refreshAll,
+      updateProfile,
+      refreshActivity,
+      refreshNotes,
+      createNote,
+      updateNote,
+      deleteNote,
       createMission,
       updateMission,
       deleteMission,
@@ -332,6 +489,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       projects,
       allMissions,
       filteredMissions,
+      achievements,
+      activity,
+      notes,
+      notesLoading,
       missionsStatusFilter,
       missionsProjectFilter,
       loading,
@@ -342,6 +503,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       feedbackByMission,
       lastCompletion,
       refreshAll,
+      updateProfile,
+      refreshActivity,
+      refreshNotes,
+      createNote,
+      updateNote,
+      deleteNote,
       createMission,
       updateMission,
       deleteMission,

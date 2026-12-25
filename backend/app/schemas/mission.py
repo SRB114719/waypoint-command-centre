@@ -67,3 +67,4 @@ class MissionCompleteResponse(BaseModel):
     xp_delta: int
     total_xp: int
     level: int
+    newly_unlocked_achievements: list[str] = Field(default_factory=list)

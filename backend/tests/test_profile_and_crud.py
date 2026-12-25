@@ -63,14 +63,31 @@ def test_profile_returns_authoritative_xp_and_mission_counts(
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             initial = await client.get("/api/v1/profile")
             assert initial.status_code == 200
-            assert initial.json() == {
-                "user_id": settings.default_user_id,
-                "total_xp": 0,
-                "level": 1,
-                "current_streak": 0,
-                "completed_missions": 0,
-                "total_missions": 0,
-            }
+            initial_data = initial.json()
+            assert initial_data["user_id"] == settings.default_user_id
+            assert initial_data["callsign"] == "Commander"
+            assert initial_data["role_title"] == "Mission Control"
+            assert initial_data["total_xp"] == 0
+            assert initial_data["level"] == 1
+            assert initial_data["current_streak"] == 0
+            assert initial_data["longest_streak"] == 0
+            assert initial_data["last_active_date"] is None
+            assert initial_data["preferences_json"] == {}
+            assert initial_data["completed_missions"] == 0
+            assert initial_data["total_missions"] == 0
+
+            patched = await client.patch(
+                "/api/v1/profile",
+                json={
+                    "callsign": "  Astra-01  ",
+                    "role_title": "Flight Director",
+                    "preferences_json": {"render_mode": "2d"},
+                },
+            )
+            assert patched.status_code == 200
+            assert patched.json()["callsign"] == "Astra-01"
+            assert patched.json()["role_title"] == "Flight Director"
+            assert patched.json()["preferences_json"] == {"render_mode": "2d"}
 
             m1_resp = await client.post(
                 "/api/v1/missions",
@@ -87,33 +104,33 @@ def test_profile_returns_authoritative_xp_and_mission_counts(
 
             before_complete = await client.get("/api/v1/profile")
             assert before_complete.status_code == 200
-            assert before_complete.json() == {
-                "user_id": settings.default_user_id,
-                "total_xp": 0,
-                "level": 1,
-                "current_streak": 0,
-                "completed_missions": 0,
-                "total_missions": 2,
-            }
+            assert before_complete.json()["total_xp"] == 0
+            assert before_complete.json()["level"] == 1
+            assert before_complete.json()["completed_missions"] == 0
+            assert before_complete.json()["total_missions"] == 2
 
             first = await client.post(f"/api/v1/missions/{m1_id}/complete")
             assert first.status_code == 200
             assert first.json()["already_awarded"] is False
+            assert "first_mission" in first.json()["newly_unlocked_achievements"]
+            assert "xp_century" in first.json()["newly_unlocked_achievements"]
 
             second = await client.post(f"/api/v1/missions/{m1_id}/complete")
             assert second.status_code == 200
             assert second.json()["already_awarded"] is True
+            assert second.json()["newly_unlocked_achievements"] == []
 
             after_complete = await client.get("/api/v1/profile")
             assert after_complete.status_code == 200
-            assert after_complete.json() == {
-                "user_id": settings.default_user_id,
-                "total_xp": 120,
-                "level": 2,
-                "current_streak": 0,
-                "completed_missions": 1,
-                "total_missions": 2,
-            }
+            after_data = after_complete.json()
+            assert after_data["user_id"] == settings.default_user_id
+            assert after_data["total_xp"] == 120
+            assert after_data["level"] == 2
+            assert after_data["current_streak"] == 1
+            assert after_data["longest_streak"] == 1
+            assert after_data["last_active_date"] is not None
+            assert after_data["completed_missions"] == 1
+            assert after_data["total_missions"] == 2
 
     asyncio.run(_run())
 
