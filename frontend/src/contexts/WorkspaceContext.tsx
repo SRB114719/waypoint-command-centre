@@ -9,17 +9,22 @@ import {
 } from "react";
 import {
   completeMission as completeMissionApi,
+  createDispatch as createDispatchApi,
   createMission as createMissionApi,
   createNote as createNoteApi,
+  deleteDispatch as deleteDispatchApi,
   deleteMission as deleteMissionApi,
   deleteNote as deleteNoteApi,
   fetchAchievements,
   fetchActivity,
+  fetchDiagnostics,
+  fetchDispatches,
   fetchHealth,
   fetchMissions,
   fetchNotes,
   fetchProfile,
   fetchProjects,
+  updateDispatch as updateDispatchApi,
   updateMission as updateMissionApi,
   updateNote as updateNoteApi,
   updateProfile as updateProfileApi,
@@ -27,6 +32,11 @@ import {
   type AchievementRecord,
   type ActivityEntry,
   type ActivityKind,
+  type DiagnosticsResponse,
+  type Dispatch,
+  type DispatchCreatePayload,
+  type DispatchFilters,
+  type DispatchUpdatePayload,
   type HealthResponse,
   type Mission,
   type MissionCreatePayload,
@@ -65,6 +75,9 @@ interface WorkspaceContextValue {
   activity: ActivityEntry[];
   notes: Note[];
   notesLoading: boolean;
+  dispatches: Dispatch[];
+  dispatchesLoading: boolean;
+  diagnostics: DiagnosticsResponse | null;
   missionsStatusFilter: string;
   missionsProjectFilter: number | null;
   loading: boolean;
@@ -83,6 +96,11 @@ interface WorkspaceContextValue {
   createNote: (payload: NoteCreatePayload) => Promise<Note>;
   updateNote: (noteId: number, payload: NoteUpdatePayload) => Promise<Note>;
   deleteNote: (noteId: number) => Promise<void>;
+  refreshDispatches: (filters?: DispatchFilters) => Promise<void>;
+  createDispatch: (payload: DispatchCreatePayload) => Promise<Dispatch>;
+  updateDispatch: (dispatchId: number, payload: DispatchUpdatePayload) => Promise<Dispatch>;
+  deleteDispatch: (dispatchId: number) => Promise<void>;
+  refreshDiagnostics: () => Promise<number | null>;
   createMission: (payload: MissionCreatePayload) => Promise<void>;
   updateMission: (missionId: number, payload: MissionUpdatePayload) => Promise<void>;
   deleteMission: (missionId: number) => Promise<void>;
@@ -105,6 +123,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [notesLoading, setNotesLoading] = useState(false);
+  const [dispatches, setDispatches] = useState<Dispatch[]>([]);
+  const [dispatchesLoading, setDispatchesLoading] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsResponse | null>(null);
 
   const [missionsStatusFilter, setMissionsStatusFilter] = useState<string>("all");
   const [missionsProjectFilter, setMissionsProjectFilter] = useState<number | null>(
@@ -137,6 +158,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       achievementsRes,
       activityRes,
       notesRes,
+      dispatchesRes,
+      diagnosticsRes,
     ] = await Promise.allSettled([
       fetchHealth(),
       fetchProfile(),
@@ -145,6 +168,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       fetchAchievements(),
       fetchActivity({ limit: 80 }),
       fetchNotes(),
+      fetchDispatches(),
+      fetchDiagnostics(),
     ]);
 
     if (healthRes.status === "fulfilled") {
@@ -186,6 +211,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
     if (notesRes.status === "fulfilled") {
       setNotes(notesRes.value);
+    }
+
+    if (dispatchesRes.status === "fulfilled") {
+      setDispatches(dispatchesRes.value);
+    }
+
+    if (diagnosticsRes.status === "fulfilled") {
+      setDiagnostics(diagnosticsRes.value);
     }
 
     if (errors.length > 0) {
@@ -333,6 +366,89 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [play],
   );
 
+  const refreshDispatches = useCallback(async (filters?: DispatchFilters) => {
+    setDispatchesLoading(true);
+    try {
+      const items = await fetchDispatches(filters);
+      setDispatches(items);
+    } catch (err) {
+      setGlobalError(
+        err instanceof Error ? err.message : "Unable to load communications array.",
+      );
+    } finally {
+      setDispatchesLoading(false);
+    }
+  }, []);
+
+  const createDispatch = useCallback(
+    async (payload: DispatchCreatePayload) => {
+      try {
+        const created = await createDispatchApi(payload);
+        play("click");
+        setDispatches((prev) => {
+          const next = [created, ...prev];
+          next.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+          return next;
+        });
+        return created;
+      } catch (err) {
+        play("error");
+        throw err;
+      }
+    },
+    [play],
+  );
+
+  const updateDispatch = useCallback(
+    async (dispatchId: number, payload: DispatchUpdatePayload) => {
+      try {
+        const updated = await updateDispatchApi(dispatchId, payload);
+        play("click");
+        setDispatches((prev) => {
+          const next = prev.map((d) => (d.id === dispatchId ? updated : d));
+          next.sort((a, b) => Number(b.pinned) - Number(a.pinned));
+          return next;
+        });
+        return updated;
+      } catch (err) {
+        play("error");
+        throw err;
+      }
+    },
+    [play],
+  );
+
+  const deleteDispatch = useCallback(
+    async (dispatchId: number) => {
+      try {
+        await deleteDispatchApi(dispatchId);
+        play("click");
+        setDispatches((prev) => prev.filter((d) => d.id !== dispatchId));
+      } catch (err) {
+        play("error");
+        throw err;
+      }
+    },
+    [play],
+  );
+
+  const refreshDiagnostics = useCallback(async (): Promise<number | null> => {
+    const start = performance.now();
+    try {
+      const data = await fetchDiagnostics();
+      const latencyMs = Math.round((performance.now() - start) * 10) / 10;
+      setDiagnostics(data);
+      play("click");
+      return latencyMs;
+    } catch (err) {
+      play("error");
+      setGlobalError(
+        err instanceof Error ? err.message : "Diagnostics probe failed.",
+      );
+      return null;
+    }
+  }, [play]);
+
   const createMission = useCallback(
     async (payload: MissionCreatePayload) => {
       try {
@@ -458,6 +574,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       activity,
       notes,
       notesLoading,
+      dispatches,
+      dispatchesLoading,
+      diagnostics,
       missionsStatusFilter,
       missionsProjectFilter,
       loading,
@@ -476,6 +595,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       createNote,
       updateNote,
       deleteNote,
+      refreshDispatches,
+      createDispatch,
+      updateDispatch,
+      deleteDispatch,
+      refreshDiagnostics,
       createMission,
       updateMission,
       deleteMission,
@@ -493,6 +617,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       activity,
       notes,
       notesLoading,
+      dispatches,
+      dispatchesLoading,
+      diagnostics,
       missionsStatusFilter,
       missionsProjectFilter,
       loading,
@@ -509,6 +636,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       createNote,
       updateNote,
       deleteNote,
+      refreshDispatches,
+      createDispatch,
+      updateDispatch,
+      deleteDispatch,
+      refreshDiagnostics,
       createMission,
       updateMission,
       deleteMission,

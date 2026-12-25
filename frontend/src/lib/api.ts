@@ -77,6 +77,50 @@ export interface NoteFilters {
   tag?: string;
 }
 
+export interface Dispatch {
+  id: number;
+  user_id: string;
+  project_id: number | null;
+  title: string;
+  body: string;
+  channel: string;
+  pinned: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DispatchCreatePayload {
+  title: string;
+  body?: string;
+  channel?: string;
+  project_id?: number | null;
+  pinned?: boolean;
+}
+
+export interface DispatchUpdatePayload {
+  title?: string;
+  body?: string;
+  channel?: string;
+  project_id?: number | null;
+  pinned?: boolean;
+}
+
+export interface DispatchFilters {
+  projectId?: number | null;
+  pinned?: boolean | null;
+  channel?: string;
+}
+
+export interface DiagnosticsResponse {
+  status: string;
+  service: string;
+  version: string;
+  app_env: string;
+  db_dialect: string;
+  alembic_revision: string | null;
+  table_counts: Record<string, number>;
+}
+
 export interface Project {
   id: number;
   user_id: string;
@@ -288,6 +332,50 @@ export async function deleteNote(noteId: number): Promise<void> {
   return requestJson<void>(`/api/v1/notes/${noteId}`, {
     method: "DELETE",
   });
+}
+
+export async function fetchDispatches(filters?: DispatchFilters): Promise<Dispatch[]> {
+  const params = new URLSearchParams();
+  if (typeof filters?.projectId === "number") {
+    params.set("project_id", String(filters.projectId));
+  }
+  if (typeof filters?.pinned === "boolean") {
+    params.set("pinned", String(filters.pinned));
+  }
+  if (filters?.channel && filters.channel.trim()) {
+    params.set("channel", filters.channel.trim());
+  }
+  const query = params.toString();
+  return requestJson<Dispatch[]>(`/api/v1/dispatches${query ? `?${query}` : ""}`);
+}
+
+export async function createDispatch(
+  payload: DispatchCreatePayload,
+): Promise<Dispatch> {
+  return requestJson<Dispatch>("/api/v1/dispatches", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateDispatch(
+  dispatchId: number,
+  payload: DispatchUpdatePayload,
+): Promise<Dispatch> {
+  return requestJson<Dispatch>(`/api/v1/dispatches/${dispatchId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteDispatch(dispatchId: number): Promise<void> {
+  return requestJson<void>(`/api/v1/dispatches/${dispatchId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchDiagnostics(): Promise<DiagnosticsResponse> {
+  return requestJson<DiagnosticsResponse>("/api/v1/diagnostics");
 }
 
 export async function fetchProjects(): Promise<Project[]> {

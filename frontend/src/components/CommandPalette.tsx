@@ -155,6 +155,20 @@ export function CommandPalette({
         },
       },
       {
+        id: "cmd-companion",
+        group: "Commands",
+        label: "Toggle Ship Companion",
+        hint: preferences.companionEnabled ? "CURRENT: ON" : "CURRENT: OFF",
+        keywords: "companion ai widget avatar helper toggle",
+        run: () => {
+          play("click");
+          updatePreferences({
+            companionEnabled: !preferences.companionEnabled,
+          });
+          onClose();
+        },
+      },
+      {
         id: "cmd-boot-replay",
         group: "Commands",
         label: "Replay Boot Sequence",
@@ -206,6 +220,7 @@ export function CommandPalette({
     preferences.renderMode,
     preferences.reducedMotionOverride,
     preferences.bootSequenceEnabled,
+    preferences.companionEnabled,
     effectiveReducedMotion,
     navigate,
     onClose,

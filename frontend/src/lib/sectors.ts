@@ -94,16 +94,8 @@ export const SECTORS: SectorMeta[] = [
     coords: "RA 16h22m · -11°",
     label: "Communications Array",
     shortLabel: "Comms",
-    placeholder: true,
+    placeholder: false,
     icon: CommsIcon,
-    milestone: "Phase 6",
-    summary:
-      "Local tactical transmission and pinboard console backed by SQLite/PostgreSQL for commander briefings, operational links, and pinned dispatches.",
-    plannedItems: [
-      "Local dispatches table & REST CRUD endpoints",
-      "Pinned operational notes and daily transmission feed",
-      "Project-tagged reference links (no external sync required)",
-    ],
   },
   {
     id: "activity-logs",
@@ -122,16 +114,8 @@ export const SECTORS: SectorMeta[] = [
     coords: "RA 21h14m · -18°",
     label: "System Diagnostics",
     shortLabel: "Diag",
-    placeholder: true,
+    placeholder: false,
     icon: DiagnosticsIcon,
-    milestone: "Phase 6",
-    summary:
-      "Hardware, API, and database diagnostics console displaying live latency probes, Alembic revision state, WebGL capability, and motion settings.",
-    plannedItems: [
-      "GET /api/v1/diagnostics (DB dialect, revision, row counts)",
-      "API round-trip latency probe",
-      "WebGL availability & render-mode status readout",
-    ],
   },
   {
     id: "system-settings",
@@ -140,16 +124,8 @@ export const SECTORS: SectorMeta[] = [
     coords: "RA 23h50m · +41°",
     label: "System Settings",
     shortLabel: "Settings",
-    placeholder: true,
+    placeholder: false,
     icon: SettingsIcon,
-    milestone: "Phase 6",
-    summary:
-      "Spacecraft calibration console for local profile identity, sound controls, reduced-motion override, 2D/3D render mode, boot replay, and companion toggle.",
-    plannedItems: [
-      "Local commander callsign & role via PATCH /api/v1/profile",
-      "Sound mute/volume & motion override controls",
-      "Render mode (Auto / 3D / 2D Fallback) & boot sequence replay",
-    ],
   },
 ];
 
