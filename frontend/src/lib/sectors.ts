@@ -26,6 +26,7 @@ export interface SectorMeta {
   id: SectorId;
   path: string;
   code: string;
+  coords: string;
   label: string;
   shortLabel: string;
   placeholder: boolean;
@@ -40,6 +41,7 @@ export const SECTORS: SectorMeta[] = [
     id: "command-deck",
     path: "/",
     code: "01",
+    coords: "RA 04h18m · +19°",
     label: "Command Deck",
     shortLabel: "Deck",
     placeholder: false,
@@ -49,6 +51,7 @@ export const SECTORS: SectorMeta[] = [
     id: "missions",
     path: "/missions",
     code: "02",
+    coords: "RA 06h42m · +12°",
     label: "Mission Control",
     shortLabel: "Missions",
     placeholder: false,
@@ -58,6 +61,7 @@ export const SECTORS: SectorMeta[] = [
     id: "galaxy-map",
     path: "/galaxy",
     code: "03",
+    coords: "RA 09h15m · -04°",
     label: "Galaxy Map",
     shortLabel: "Galaxy",
     placeholder: false,
@@ -67,6 +71,7 @@ export const SECTORS: SectorMeta[] = [
     id: "research-lab",
     path: "/research",
     code: "04",
+    coords: "RA 11h30m · +28°",
     label: "Research Lab",
     shortLabel: "Lab",
     placeholder: true,
@@ -84,6 +89,7 @@ export const SECTORS: SectorMeta[] = [
     id: "achievements",
     path: "/achievements",
     code: "05",
+    coords: "RA 14h05m · +07°",
     label: "Achievements",
     shortLabel: "Awards",
     placeholder: true,
@@ -101,6 +107,7 @@ export const SECTORS: SectorMeta[] = [
     id: "comms-array",
     path: "/comms",
     code: "06",
+    coords: "RA 16h22m · -11°",
     label: "Communications Array",
     shortLabel: "Comms",
     placeholder: true,
@@ -118,6 +125,7 @@ export const SECTORS: SectorMeta[] = [
     id: "activity-logs",
     path: "/logs",
     code: "07",
+    coords: "RA 18h48m · +03°",
     label: "Activity Logs",
     shortLabel: "Logs",
     placeholder: true,
@@ -135,6 +143,7 @@ export const SECTORS: SectorMeta[] = [
     id: "system-diagnostics",
     path: "/diagnostics",
     code: "08",
+    coords: "RA 21h14m · -18°",
     label: "System Diagnostics",
     shortLabel: "Diag",
     placeholder: true,
@@ -152,6 +161,7 @@ export const SECTORS: SectorMeta[] = [
     id: "system-settings",
     path: "/settings",
     code: "09",
+    coords: "RA 23h50m · +41°",
     label: "System Settings",
     shortLabel: "Settings",
     placeholder: true,

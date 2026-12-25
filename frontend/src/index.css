@@ -66,6 +66,34 @@
   color: var(--text-muted);
 }
 
+.space-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(137, 146, 181, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(137, 146, 181, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@keyframes boot-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.6;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+.boot-scanline {
+  animation: boot-scan 2.4s linear infinite;
+}
+
 .reticle-panel {
   position: relative;
   background-color: var(--bg-panel);

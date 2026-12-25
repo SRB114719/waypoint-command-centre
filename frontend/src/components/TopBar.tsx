@@ -1,10 +1,22 @@
+import { usePreferences } from "../contexts/PreferencesContext";
+import { useSound } from "../contexts/SoundContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { MenuIcon } from "./Icons";
+import {
+  CommandIcon,
+  MenuIcon,
+  MotionIcon,
+  PowerIcon,
+  VolumeIcon,
+  VolumeMuteIcon,
+} from "./Icons";
 
 interface TopBarProps {
   sectorCode: string;
+  sectorCoords: string;
   sectionLabel: string;
   onOpenMobileMenu: () => void;
+  onOpenPalette: () => void;
+  onReplayBoot: () => void;
 }
 
 function formatTacticalDate(date: Date): string {
@@ -16,10 +28,16 @@ function formatTacticalDate(date: Date): string {
 
 export function TopBar({
   sectorCode,
+  sectorCoords,
   sectionLabel,
   onOpenMobileMenu,
+  onOpenPalette,
+  onReplayBoot,
 }: TopBarProps) {
   const { linkState, health, profile, refreshAll } = useWorkspace();
+  const { preferences, effectiveReducedMotion, updatePreferences } =
+    usePreferences();
+  const { play } = useSound();
 
   const healthBadgeClass =
     linkState === "online"
@@ -39,13 +57,32 @@ export function TopBar({
     ? `${health.service} v${health.version} (${health.status})`
     : `API status: ${linkState}`;
 
+  const toggleSound = () => {
+    const next = !preferences.soundEnabled;
+    updatePreferences({ soundEnabled: next });
+    if (next) {
+      play("click");
+    }
+  };
+
+  const toggleMotion = () => {
+    play("click");
+    updatePreferences({
+      reducedMotionOverride:
+        preferences.reducedMotionOverride === "reduce" ? "system" : "reduce",
+    });
+  };
+
   return (
-    <header className="sticky top-0 z-30 border-b border-hairline bg-navy/95 backdrop-blur-sm">
-      <div className="flex h-12 items-center justify-between gap-3 px-4 lg:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-30 border-b border-hairline bg-navy/90 backdrop-blur-md">
+      <div className="flex h-12 items-center justify-between gap-2 px-3 sm:px-4 lg:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={onOpenMobileMenu}
+            onClick={() => {
+              play("click");
+              onOpenMobileMenu();
+            }}
             aria-label="Open navigation menu"
             className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] border border-hairline text-muted hover:border-cyan/40 hover:text-cyan md:hidden"
           >
@@ -61,10 +98,82 @@ export function TopBar({
             <span className="hidden truncate border-l border-hairline pl-2.5 font-mono-tabular text-[11px] uppercase tracking-[0.14em] text-muted sm:inline">
               {sectionLabel}
             </span>
+            <span className="hidden truncate border-l border-hairline pl-2.5 font-mono-tabular text-[10px] tracking-[0.12em] text-cyan/75 xl:inline">
+              {sectorCoords}
+            </span>
           </div>
         </div>
 
-        <div className="font-mono-tabular flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="font-mono-tabular flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              play("click");
+              onOpenPalette();
+            }}
+            title="Open Command Palette (Ctrl/Cmd+K)"
+            aria-label="Open Command Palette"
+            className="hidden items-center gap-1.5 rounded-[3px] border border-hairline bg-panel/80 px-2 py-1 text-[10px] uppercase tracking-[0.1em] text-muted transition-colors hover:border-cyan/45 hover:text-primary sm:inline-flex"
+          >
+            <CommandIcon className="h-3.5 w-3.5 text-cyan" />
+            <span>K</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleSound}
+            title={
+              preferences.soundEnabled
+                ? "Sound SFX: ON (click to mute)"
+                : "Sound SFX: OFF (click to enable)"
+            }
+            aria-label={preferences.soundEnabled ? "Mute sound" : "Enable sound"}
+            aria-pressed={preferences.soundEnabled}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-[3px] border transition-colors ${
+              preferences.soundEnabled
+                ? "border-cyan/35 bg-cyan/10 text-cyan hover:border-cyan/60"
+                : "border-hairline bg-panel/60 text-muted hover:border-hairline hover:text-primary"
+            }`}
+          >
+            {preferences.soundEnabled ? (
+              <VolumeIcon className="h-3.5 w-3.5" />
+            ) : (
+              <VolumeMuteIcon className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleMotion}
+            title={
+              effectiveReducedMotion
+                ? "Reduced motion active (click to reset to system)"
+                : "Motion enabled (click to force reduced motion)"
+            }
+            aria-label="Toggle reduced motion"
+            aria-pressed={effectiveReducedMotion}
+            className={`hidden h-7 w-7 items-center justify-center rounded-[3px] border transition-colors sm:inline-flex ${
+              effectiveReducedMotion
+                ? "border-lavender/45 bg-lavender/10 text-lavender hover:border-lavender/70"
+                : "border-hairline bg-panel/60 text-muted hover:border-cyan/40 hover:text-cyan"
+            }`}
+          >
+            <MotionIcon className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              play("nav");
+              onReplayBoot();
+            }}
+            title="Replay Boot Sequence"
+            aria-label="Replay Boot Sequence"
+            className="hidden h-7 w-7 items-center justify-center rounded-[3px] border border-hairline bg-panel/60 text-muted transition-colors hover:border-cyan/45 hover:text-cyan md:inline-flex"
+          >
+            <PowerIcon className="h-3.5 w-3.5" />
+          </button>
+
           <button
             type="button"
             onClick={refreshAll}
@@ -72,10 +181,10 @@ export function TopBar({
             className={`inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-1 text-[10px] uppercase tracking-[0.12em] transition-colors ${healthBadgeClass}`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${healthDotClass}`} />
-            <span>{linkState}</span>
+            <span className="hidden xs:inline sm:inline">{linkState}</span>
           </button>
 
-          <span className="hidden text-[11px] text-muted lg:inline">
+          <span className="hidden text-[11px] text-muted 2xl:inline">
             {formatTacticalDate(new Date())}
           </span>
 

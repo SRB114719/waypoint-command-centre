@@ -1,7 +1,9 @@
 import { NavLink } from "react-router-dom";
+import { usePreferences } from "../contexts/PreferencesContext";
 import { useSound } from "../contexts/SoundContext";
 import { SECTORS } from "../lib/sectors";
-import { CloseIcon, CollapseIcon, MenuIcon } from "./Icons";
+import { CloseIcon, CollapseIcon, MenuIcon, SearchIcon } from "./Icons";
+import { PixelEmblem } from "./PixelEmblem";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -9,6 +11,7 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   onOpenMobile: () => void;
   onCloseMobile: () => void;
+  onOpenPalette: () => void;
 }
 
 export function Sidebar({
@@ -17,8 +20,10 @@ export function Sidebar({
   onToggleCollapse,
   onOpenMobile,
   onCloseMobile,
+  onOpenPalette,
 }: SidebarProps) {
   const { play } = useSound();
+  const { preferences } = usePreferences();
 
   const handleNavClick = () => {
     play("nav");
@@ -29,7 +34,7 @@ export function Sidebar({
     <>
       <aside
         aria-label="Primary navigation"
-        className={`hidden shrink-0 flex-col border-r border-hairline bg-navy transition-[width] duration-150 md:flex ${
+        className={`relative z-20 hidden shrink-0 flex-col border-r border-hairline bg-navy/90 backdrop-blur-md transition-[width] duration-150 md:flex ${
           collapsed ? "w-16" : "w-60"
         }`}
       >
@@ -40,9 +45,9 @@ export function Sidebar({
         >
           {!collapsed && (
             <div className="flex items-center gap-2 overflow-hidden">
-              <span className="h-2 w-2 shrink-0 rounded-[1px] bg-cyan" />
-              <span className="font-mono-tabular truncate text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
-                Nav Matrix
+              <PixelEmblem variant="orbital" size={16} />
+              <span className="font-mono-tabular truncate text-[11px] font-medium uppercase tracking-[0.18em] text-primary/90">
+                WPT // OS
               </span>
             </div>
           )}
@@ -75,7 +80,7 @@ export function Sidebar({
                 className={({ isActive }) =>
                   `group relative flex w-full items-center gap-2.5 rounded-[3px] border px-2.5 py-2 text-left text-xs transition-colors ${
                     isActive
-                      ? "border-cyan/35 bg-panel text-primary"
+                      ? "border-cyan/35 bg-panel text-primary shadow-hud-cyan"
                       : "border-transparent text-muted hover:border-hairline hover:bg-panel/60 hover:text-primary"
                   } ${collapsed ? "justify-center" : ""}`
                 }
@@ -105,7 +110,7 @@ export function Sidebar({
                             STBY
                           </span>
                         ) : (
-                          <span className="font-mono-tabular text-[10px] text-muted/70">
+                          <span className="font-mono-tabular text-[10px] text-cyan/75">
                             {item.code}
                           </span>
                         )}
@@ -118,15 +123,38 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className={`border-t border-hairline p-3 ${collapsed ? "text-center" : ""}`}>
-          <div className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
-            {collapsed ? "WPT" : "NODE // LOCAL-01"}
-          </div>
-          {!collapsed && (
-            <div className="font-mono-tabular mt-1 text-[10px] text-muted/70">
-              SINGLE-USER PROFILE
+        <div className="space-y-2 border-t border-hairline p-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              play("click");
+              onOpenPalette();
+            }}
+            title="Open Command Palette (Ctrl/Cmd+K)"
+            className={`flex w-full items-center gap-2 rounded-[3px] border border-hairline bg-panel/60 px-2.5 py-1.5 font-mono-tabular text-[10px] uppercase tracking-[0.12em] text-muted transition-colors hover:border-cyan/40 hover:text-primary ${
+              collapsed ? "justify-center px-0" : ""
+            }`}
+          >
+            <SearchIcon className="h-3.5 w-3.5 shrink-0 text-cyan" />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">Palette</span>
+                <span className="text-muted/75">⌘K</span>
+              </>
+            )}
+          </button>
+
+          <div className={`px-1 ${collapsed ? "text-center" : ""}`}>
+            <div className="font-mono-tabular text-[10px] uppercase tracking-[0.14em] text-muted">
+              {collapsed ? "WPT" : "NODE // LOCAL-01"}
             </div>
-          )}
+            {!collapsed && (
+              <div className="font-mono-tabular mt-0.5 flex items-center justify-between text-[9px] uppercase tracking-[0.12em] text-muted/70">
+                <span>RENDER</span>
+                <span className="text-cyan">{preferences.renderMode}</span>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
 
@@ -138,15 +166,18 @@ export function Sidebar({
           aria-label="Navigation menu"
         >
           <div
-            className="fixed inset-0 bg-space/80"
+            className="fixed inset-0 bg-space/80 backdrop-blur-sm"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
           <div className="relative flex w-64 max-w-[82vw] flex-col border-r border-hairline bg-navy">
             <div className="flex h-12 items-center justify-between border-b border-hairline px-4">
-              <span className="font-display text-sm font-semibold tracking-wider text-primary">
-                WAYPOINT
-              </span>
+              <div className="flex items-center gap-2">
+                <PixelEmblem variant="orbital" size={16} />
+                <span className="font-display text-sm font-semibold tracking-wider text-primary">
+                  WAYPOINT
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={onCloseMobile}
@@ -188,7 +219,7 @@ export function Sidebar({
                             STBY
                           </span>
                         ) : (
-                          <span className="font-mono-tabular text-[10px] text-muted/70">
+                          <span className="font-mono-tabular text-[10px] text-cyan/75">
                             {item.code}
                           </span>
                         )}
@@ -198,13 +229,27 @@ export function Sidebar({
                 );
               })}
             </nav>
+            <div className="border-t border-hairline p-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  play("click");
+                  onCloseMobile();
+                  onOpenPalette();
+                }}
+                className="cmd-btn cmd-btn-cyan w-full"
+              >
+                <SearchIcon className="h-3.5 w-3.5" />
+                <span>Command Palette</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-hairline bg-navy md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-hairline bg-navy/95 backdrop-blur-md md:hidden"
       >
         {SECTORS.slice(0, 3).map((item) => {
           const Icon = item.icon;

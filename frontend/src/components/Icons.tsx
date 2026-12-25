@@ -167,3 +167,57 @@ export function DiagnosticsIcon({ className }: IconProps) {
     </svg>
   );
 }
+
+export function SearchIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <circle cx="7.2" cy="7.2" r="4.2" />
+      <path d="M10.4 10.4l3 3" />
+    </svg>
+  );
+}
+
+export function VolumeIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M2.5 6.2h2.4l3-2.6v8.8l-3-2.6H2.5V6.2Z" />
+      <path d="M10.3 5.7a3.2 3.2 0 0 1 0 4.6M12.2 3.9a5.8 5.8 0 0 1 0 8.2" />
+    </svg>
+  );
+}
+
+export function VolumeMuteIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M2.5 6.2h2.4l3-2.6v8.8l-3-2.6H2.5V6.2Z" />
+      <path d="M10.5 6l3 4M13.5 6l-3 4" />
+    </svg>
+  );
+}
+
+export function MotionIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M2.5 8h2.5M6.5 8h7" />
+      <path d="M4 5l-1.5 3L4 11" opacity="0.55" />
+      <circle cx="10.5" cy="8" r="2" />
+    </svg>
+  );
+}
+
+export function PowerIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M8 2.4v5" />
+      <path d="M4.8 4.4a5 5 0 1 0 6.4 0" />
+    </svg>
+  );
+}
+
+export function CommandIcon({ className }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M5.5 6V4.5a1.5 1.5 0 1 0-1.5 1.5h8a1.5 1.5 0 1 0-1.5-1.5V11.5a1.5 1.5 0 1 0 1.5-1.5H4a1.5 1.5 0 1 0 1.5 1.5V6Z" />
+    </svg>
+  );
+}
