@@ -6,12 +6,12 @@ import { BootSequence } from "./components/BootSequence";
 import { CommandPalette } from "./components/CommandPalette";
 import { CloseIcon } from "./components/Icons";
 import { Sidebar } from "./components/Sidebar";
-import { ShipCompanion } from "./components/ShipCompanion";
 import { TopBar } from "./components/TopBar";
 import { usePreferences } from "./contexts/PreferencesContext";
 import { SoundProvider } from "./contexts/SoundContext";
 import { useWorkspace, WorkspaceProvider } from "./contexts/WorkspaceContext";
 import { getSectorByPath } from "./lib/sectors";
+import { useSpatialRouteSync } from "./spatial";
 import { AchievementsView } from "./views/AchievementsView";
 import { ActivityLogsView } from "./views/ActivityLogsView";
 import { CommandDeckView } from "./views/CommandDeckView";
@@ -21,6 +21,7 @@ import { MissionsView } from "./views/MissionsView";
 import { ResearchLabView } from "./views/ResearchLabView";
 import { SystemDiagnosticsView } from "./views/SystemDiagnosticsView";
 import { SystemSettingsView } from "./views/SystemSettingsView";
+import { VesselRoomStubView } from "./views/VesselRoomStubView";
 
 const BOOT_SESSION_KEY = "waypoint.boot.session.v1";
 const BOOT_SEEN_KEY = "waypoint.boot.seen.v1";
@@ -48,6 +49,7 @@ function Shell() {
   const navigate = useNavigate();
   const { preferences, effectiveReducedMotion } = usePreferences();
   const { linkState } = useWorkspace();
+  useSpatialRouteSync();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -152,6 +154,7 @@ function Shell() {
                     path="/settings"
                     element={<SystemSettingsView onReplayBoot={replayBoot} />}
                   />
+                  <Route path="/vessel/:roomId" element={<VesselRoomStubView />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </motion.div>
@@ -192,8 +195,6 @@ function Shell() {
         linkState={linkState}
         onComplete={completeBoot}
       />
-
-      <ShipCompanion />
     </div>
   );
 }

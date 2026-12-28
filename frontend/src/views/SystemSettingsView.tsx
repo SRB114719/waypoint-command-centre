@@ -75,7 +75,7 @@ export function SystemSettingsView({ onReplayBoot }: SystemSettingsViewProps) {
         </h2>
         <p className="mt-1 max-w-2xl text-sm text-muted">
           Configure local commander identity (persisted on backend) and spacecraft OS
-          audio, motion, rendering fallback, boot sequence, and companion preferences.
+          audio, motion, rendering fallback, and boot sequence preferences.
         </p>
       </ReticlePanel>
 
@@ -225,7 +225,7 @@ export function SystemSettingsView({ onReplayBoot }: SystemSettingsViewProps) {
 
       <ReticlePanel variant="inset" className="p-5">
         <div className="mb-3 border-b border-hairline pb-2 font-mono-tabular text-[10px] uppercase tracking-[0.16em] text-muted">
-          Display, Boot Sequence &amp; Ship Companion
+          Display, Boot Sequence &amp; Reset
         </div>
         <div className="grid gap-5 md:grid-cols-3">
           <div>
@@ -276,17 +276,6 @@ export function SystemSettingsView({ onReplayBoot }: SystemSettingsViewProps) {
           </div>
 
           <div className="space-y-2.5">
-            <label className="flex cursor-pointer items-center justify-between gap-2 text-sm text-primary">
-              <span>Ship Companion widget</span>
-              <input
-                type="checkbox"
-                checked={preferences.companionEnabled}
-                onChange={(e) =>
-                  updatePreferences({ companionEnabled: e.target.checked })
-                }
-                className="h-4 w-4 accent-cyan"
-              />
-            </label>
             <button
               type="button"
               onClick={() => {

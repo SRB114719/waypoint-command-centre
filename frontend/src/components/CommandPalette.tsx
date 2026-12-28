@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { usePreferences, type RenderMode } from "../contexts/PreferencesContext";
 import { useSound } from "../contexts/SoundContext";
 import { useWorkspace } from "../contexts/WorkspaceContext";
-import { SECTORS } from "../lib/sectors";
+import {
+  DECKS,
+  getPathForRoom,
+  getRoomsByDeck,
+  getVesselZones,
+  useSpatialNavigation,
+} from "../spatial";
 import { CloseIcon, SearchIcon } from "./Icons";
 import { ReticlePanel } from "./ReticlePanel";
 
 interface PaletteItem {
   id: string;
-  group: "Sectors" | "Planets" | "Commands" | "Diagnostics";
+  group: string;
   label: string;
   hint: string;
   keywords: string;
@@ -33,7 +38,7 @@ export function CommandPalette({
   onTriggerQuickAdd,
   onEasterEggOutput,
 }: CommandPaletteProps) {
-  const navigate = useNavigate();
+  const { navigateToRoom, navigateToPlanet } = useSpatialNavigation();
   const { projects, refreshAll } = useWorkspace();
   const { preferences, effectiveReducedMotion, updatePreferences } =
     usePreferences();
@@ -44,15 +49,30 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const sectorItems: PaletteItem[] = SECTORS.map((sector) => ({
-      id: `sector-${sector.id}`,
-      group: "Sectors",
-      label: sector.label,
-      hint: `SEC-${sector.code}${sector.placeholder ? " · STBY" : ""}`,
-      keywords: `${sector.path} ${sector.code} ${sector.coords} sector navigate`,
+    const deckRoomItems: PaletteItem[] = DECKS.flatMap((deck) =>
+      getRoomsByDeck(deck.id).map((room) => ({
+        id: `room-${room.id}`,
+        group: `${deck.code} — ${deck.name}`,
+        label: room.name,
+        hint: room.primaryRoute ? `${room.code} · ${room.primaryRoute}` : room.code,
+        keywords: `${deck.code} ${deck.name} ${room.id} ${room.code} ${room.shortLabel} ${room.summary} ${getPathForRoom(room.id)} ${room.primaryRoute ?? ""} deck room navigate`,
+        run: () => {
+          play("nav");
+          navigateToRoom(room.id, { mode: "instant" });
+          onClose();
+        },
+      })),
+    );
+
+    const vesselZoneItems: PaletteItem[] = getVesselZones().map((zone) => ({
+      id: `zone-${zone.id}`,
+      group: "Vessel Zones",
+      label: zone.name,
+      hint: `${zone.code} · ZONE`,
+      keywords: `vessel zone ${zone.id} ${zone.code} ${zone.shortLabel} ${zone.summary} ${getPathForRoom(zone.id)} navigate`,
       run: () => {
         play("nav");
-        navigate(sector.path);
+        navigateToRoom(zone.id, { mode: "instant" });
         onClose();
       },
     }));
@@ -65,7 +85,7 @@ export function CommandPalette({
       keywords: `planet galaxy ${project.slug} ${project.subtitle} inspect`,
       run: () => {
         play("nav");
-        navigate(`/galaxy?planet=${encodeURIComponent(project.slug)}`);
+        navigateToPlanet(project.slug, { mode: "instant" });
         onClose();
       },
     }));
@@ -155,20 +175,6 @@ export function CommandPalette({
         },
       },
       {
-        id: "cmd-companion",
-        group: "Commands",
-        label: "Toggle Ship Companion",
-        hint: preferences.companionEnabled ? "CURRENT: ON" : "CURRENT: OFF",
-        keywords: "companion ai widget avatar helper toggle",
-        run: () => {
-          play("click");
-          updatePreferences({
-            companionEnabled: !preferences.companionEnabled,
-          });
-          onClose();
-        },
-      },
-      {
         id: "cmd-boot-replay",
         group: "Commands",
         label: "Replay Boot Sequence",
@@ -192,7 +198,7 @@ export function CommandPalette({
         run: () => {
           play("complete");
           onEasterEggOutput(
-            "TELEMETRY OVERRIDE // ALL 9 SECTORS NOMINAL // WAYPOINT OS",
+            "TELEMETRY OVERRIDE // ALL VESSEL SYSTEMS NOMINAL // WAYPOINT OS",
           );
           onClose();
         },
@@ -213,16 +219,22 @@ export function CommandPalette({
       },
     ];
 
-    return [...sectorItems, ...planetItems, ...commandItems, ...diagnosticItems];
+    return [
+      ...deckRoomItems,
+      ...vesselZoneItems,
+      ...planetItems,
+      ...commandItems,
+      ...diagnosticItems,
+    ];
   }, [
     projects,
     preferences.soundEnabled,
     preferences.renderMode,
     preferences.reducedMotionOverride,
     preferences.bootSequenceEnabled,
-    preferences.companionEnabled,
     effectiveReducedMotion,
-    navigate,
+    navigateToRoom,
+    navigateToPlanet,
     onClose,
     onReplayBoot,
     onTriggerQuickAdd,
@@ -322,7 +334,7 @@ export function CommandPalette({
                 setQuery(e.target.value);
                 setActiveIndex(0);
               }}
-              placeholder="Jump to sector, inspect planet, or run command..."
+              placeholder="Jump to deck, room, planet, or run command..."
               className="flex-1 bg-transparent font-mono-tabular text-xs text-primary placeholder:text-muted/65 focus:outline-none"
             />
             <button
@@ -338,7 +350,7 @@ export function CommandPalette({
           <div className="max-h-[55vh] overflow-y-auto p-2">
             {filtered.length === 0 ? (
               <div className="px-3 py-8 text-center font-mono-tabular text-xs text-muted">
-                No matching sectors or commands.
+                No matching rooms, planets, or commands.
               </div>
             ) : (
               grouped.map((bucket) => (

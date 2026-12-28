@@ -17,7 +17,6 @@ export interface WaypointPreferences {
   reducedMotionOverride: ReducedMotionOverride;
   renderMode: RenderMode;
   bootSequenceEnabled: boolean;
-  companionEnabled: boolean;
 }
 
 const STORAGE_KEY = "waypoint.preferences.v1";
@@ -28,7 +27,6 @@ const DEFAULT_PREFERENCES: WaypointPreferences = {
   reducedMotionOverride: "system",
   renderMode: "auto",
   bootSequenceEnabled: true,
-  companionEnabled: true,
 };
 
 function clampVolume(value: unknown): number {
@@ -38,12 +36,14 @@ function clampVolume(value: unknown): number {
   return Math.max(0, Math.min(1, value));
 }
 
-function readStoredPreferences(): WaypointPreferences {
-  if (typeof window === "undefined") return DEFAULT_PREFERENCES;
+export function parseStoredPreferences(raw: string | null): WaypointPreferences {
+  if (!raw) return DEFAULT_PREFERENCES;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PREFERENCES;
-    const parsed = JSON.parse(raw) as Partial<WaypointPreferences>;
+    const rawParsed: unknown = JSON.parse(raw);
+    if (typeof rawParsed !== "object" || rawParsed === null || Array.isArray(rawParsed)) {
+      return DEFAULT_PREFERENCES;
+    }
+    const parsed = rawParsed as Record<string, unknown>;
     return {
       soundEnabled:
         typeof parsed.soundEnabled === "boolean"
@@ -66,11 +66,16 @@ function readStoredPreferences(): WaypointPreferences {
         typeof parsed.bootSequenceEnabled === "boolean"
           ? parsed.bootSequenceEnabled
           : DEFAULT_PREFERENCES.bootSequenceEnabled,
-      companionEnabled:
-        typeof parsed.companionEnabled === "boolean"
-          ? parsed.companionEnabled
-          : DEFAULT_PREFERENCES.companionEnabled,
     };
+  } catch {
+    return DEFAULT_PREFERENCES;
+  }
+}
+
+function readStoredPreferences(): WaypointPreferences {
+  if (typeof window === "undefined") return DEFAULT_PREFERENCES;
+  try {
+    return parseStoredPreferences(window.localStorage.getItem(STORAGE_KEY));
   } catch {
     return DEFAULT_PREFERENCES;
   }
