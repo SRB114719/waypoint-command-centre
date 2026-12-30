@@ -1,13 +1,14 @@
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { AmbientBackdrop } from "./components/AmbientBackdrop";
 import { BootSequence } from "./components/BootSequence";
 import { CommandPalette } from "./components/CommandPalette";
 import { CloseIcon } from "./components/Icons";
 import { Sidebar } from "./components/Sidebar";
+import { SpacecraftViewport } from "./components/SpacecraftViewport";
 import { TopBar } from "./components/TopBar";
 import { usePreferences } from "./contexts/PreferencesContext";
+import { RenderStatusProvider } from "./contexts/RenderStatusContext";
 import { SoundProvider } from "./contexts/SoundContext";
 import { useWorkspace, WorkspaceProvider } from "./contexts/WorkspaceContext";
 import { getSectorByPath } from "./lib/sectors";
@@ -106,7 +107,7 @@ function Shell() {
 
   return (
     <div className="relative flex min-h-screen bg-space text-primary">
-      <AmbientBackdrop />
+      <SpacecraftViewport />
 
       <div className="relative z-10 flex min-h-screen w-full">
         <Sidebar
@@ -206,7 +207,9 @@ function App() {
     <MotionConfig reducedMotion={motionConfigValue}>
       <SoundProvider>
         <WorkspaceProvider>
-          <Shell />
+          <RenderStatusProvider>
+            <Shell />
+          </RenderStatusProvider>
         </WorkspaceProvider>
       </SoundProvider>
     </MotionConfig>
