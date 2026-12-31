@@ -11,6 +11,7 @@ import { SpatialInteractable } from "./SpatialInteractable";
 
 export interface RoomVolumeStubProps {
   readonly roomId: RoomId;
+  readonly hideConsoleStub?: boolean;
   readonly onSelectEdge?: (targetRoomId: RoomId, edge: SpatialEdge) => void;
   readonly onSelectConsole?: (roomId: RoomId) => void;
   readonly children?: ReactNode;
@@ -53,6 +54,7 @@ const CROSS_BEAM_Z_OFFSETS: readonly number[] = [-3.2, 3.2];
  */
 export function RoomVolumeStub({
   roomId,
+  hideConsoleStub = false,
   onSelectEdge,
   onSelectConsole,
   children,
@@ -126,7 +128,7 @@ export function RoomVolumeStub({
       </mesh>
 
       {/* Physical console pedestal stub when room hosts an interactive console */}
-      {room.hasConsole && (
+      {room.hasConsole && !hideConsoleStub && (
         <SpatialInteractable
           id={`console-${room.id}`}
           position={[0, 0, -2.4]}
