@@ -1,4 +1,4 @@
-import { Stars } from "@react-three/drei";
+import { Environment, Lightformer, Stars } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { useRenderStatus } from "../../contexts/RenderStatusContext";
@@ -77,6 +77,52 @@ export default function SpacecraftCanvas({
       className="h-full w-full"
     >
       <color attach="background" args={["#0d1016"]} />
+      <Environment resolution={64} frames={1} environmentIntensity={0.85}>
+        {/* Overhead cool-white architectural light strip reflection */}
+        <Lightformer
+          form="rect"
+          intensity={1.35}
+          color="#e8f0f7"
+          position={[0, 6, 0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[12, 3.5, 1]}
+        />
+        {/* Forward cool-neutral viewport reflection */}
+        <Lightformer
+          form="rect"
+          intensity={1.1}
+          color="#d2e2f0"
+          position={[0, 2.2, -8]}
+          rotation={[0, 0, 0]}
+          scale={[10, 4, 1]}
+        />
+        {/* Port and starboard cool-slate bulkhead bounce */}
+        <Lightformer
+          form="rect"
+          intensity={0.55}
+          color="#9aaab8"
+          position={[-8, 2.5, 0]}
+          rotation={[0, Math.PI / 2, 0]}
+          scale={[10, 3.5, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.55}
+          color="#9aaab8"
+          position={[8, 2.5, 0]}
+          rotation={[0, -Math.PI / 2, 0]}
+          scale={[10, 3.5, 1]}
+        />
+        {/* Subtle dark-slate deck bounce */}
+        <Lightformer
+          form="rect"
+          intensity={0.22}
+          color="#3a4554"
+          position={[0, -4, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[14, 14, 1]}
+        />
+      </Environment>
       <Stars
         radius={70}
         depth={35}

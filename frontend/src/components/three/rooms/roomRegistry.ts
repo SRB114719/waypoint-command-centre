@@ -18,11 +18,19 @@ export type LazyRoomComponent = LazyExoticComponent<
 >;
 
 /**
- * Shared lazy stub module reused across all 18 spatial nodes until dedicated
- * room environments replace individual entries in Subtask 2B.4 and Stages 3–10.
+ * Shared lazy stub module reused across spatial nodes until dedicated
+ * room environments replace individual entries in Stages 2B.4 and 3–10.
  */
 export const LazyStubRoomModule: LazyRoomComponent = lazy(
   () => import("./StubRoomModule"),
+);
+
+/**
+ * Dedicated lazy room module for Deck 02 Navigation Chamber hosting the
+ * room-scale holographic galaxy projection inside the persistent Canvas.
+ */
+export const LazyNavigationChamberModule: LazyRoomComponent = lazy(
+  () => import("./NavigationChamberModule"),
 );
 
 /**
@@ -37,7 +45,7 @@ export const ROOM_COMPONENT_REGISTRY: Readonly<
   "observation-lounge": LazyStubRoomModule,
 
   // Deck 02 — Navigation & Exploration
-  "navigation-chamber": LazyStubRoomModule,
+  "navigation-chamber": LazyNavigationChamberModule,
   "stellar-observatory": LazyStubRoomModule,
   "expedition-room": LazyStubRoomModule,
 
