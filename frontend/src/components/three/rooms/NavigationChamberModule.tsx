@@ -22,62 +22,9 @@ import {
   resolveChamberOverviewPose,
   type ChamberPlanetLayout,
 } from "./galaxyLayout";
+import { HolographicEmitterDais } from "./HolographicEmitterDais";
 import { NavigationChamberArchitecture } from "./NavigationChamberArchitecture";
 import type { RoomComponentProps } from "./roomRegistry";
-
-function HolographicEmitterTable() {
-  const materials = getVesselMaterials();
-  const beaconRingRef = useRef<Mesh>(null);
-  const { effectiveReducedMotion } = usePreferences();
-
-  useFrame((_, delta) => {
-    if (effectiveReducedMotion || !beaconRingRef.current) return;
-    beaconRingRef.current.rotation.z += Math.min(delta, 0.05) * 0.22;
-  });
-
-  return (
-    <group name="navigation-holo-emitter">
-      {/* Matte graphite pedestal base */}
-      <mesh position={[0, 0.36, 0]} material={materials.graphiteHull}>
-        <cylinderGeometry args={[1.35, 1.65, 0.72, 24]} />
-      </mesh>
-      {/* Brushed titanium upper bezel */}
-      <mesh position={[0, 0.79, 0]} material={materials.brushedTitanium}>
-        <cylinderGeometry args={[1.52, 1.42, 0.14, 24]} />
-      </mesh>
-      {/* Dark titanium recessed emitter well */}
-      <mesh position={[0, 0.85, 0]} material={materials.darkTitanium}>
-        <cylinderGeometry args={[1.18, 1.18, 0.06, 24]} />
-      </mesh>
-      {/* Restrained icy-blue emitter collar */}
-      <mesh
-        position={[0, 0.89, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        material={materials.icyBlueSignal}
-      >
-        <torusGeometry args={[1.04, 0.026, 10, 48]} />
-      </mesh>
-      {/* Reinforced glass projection shroud */}
-      <mesh position={[0, 1.0, 0]} material={materials.reinforcedGlass}>
-        <cylinderGeometry args={[1.12, 1.24, 0.22, 24, 1, true]} />
-      </mesh>
-
-      {/* Central WAYPOINT projection core */}
-      <group position={[0, CHAMBER_HOLO_CENTER_Y, 0]}>
-        <mesh material={materials.brushedTitanium}>
-          <octahedronGeometry args={[0.18, 0]} />
-        </mesh>
-        <mesh
-          ref={beaconRingRef}
-          rotation={[-Math.PI / 2, 0, 0]}
-          material={materials.icyBlueSignal}
-        >
-          <ringGeometry args={[0.34, 0.38, 48]} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
 
 function ChamberPlanetNode({
   layout,
@@ -326,7 +273,7 @@ export default function NavigationChamberModule({
       onSelectEdge={isActive ? onSelectEdge : undefined}
       onSelectConsole={isActive ? onSelectConsole : undefined}
     >
-      <HolographicEmitterTable />
+      <HolographicEmitterDais />
 
       {layouts.map((layout) => (
         <ChamberPlanetNode
